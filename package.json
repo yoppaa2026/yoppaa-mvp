@@ -115,6 +115,7 @@
     "demo:gratuites": "node --env-file=.env.local --experimental-loader ./scripts/alias-loader.mjs scripts/fiches-demo-gratuites.mjs",
     "controle:prices": "node --env-file=.env.local --experimental-loader ./scripts/alias-loader.mjs scripts/controle-prices-stripe.mjs",
     "controle:abonnements": "node --env-file=.env.local --experimental-loader ./scripts/alias-loader.mjs scripts/controle-abonnements-manquants.mjs",
+    "stripe:report-28-fevrier": "node --env-file=.env.local --no-warnings --experimental-loader ./scripts/alias-loader.mjs scripts/report-essai-28-fevrier.mjs",
     "mutations:encodee": "node scripts/mutations-commande-encodee.mjs",
     "mutations:vue-commandes": "node scripts/mutations-vue-commandes.mjs",
     "verif:encodee": "node --no-warnings --experimental-loader ./scripts/alias-loader.mjs scripts/verif-commande-encodee.mjs",

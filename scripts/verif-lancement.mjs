@@ -25,10 +25,11 @@ import { readFileSync, existsSync } from 'node:fs'
 import {
   finEssai, joursOfferts, joursOffertsAuLancement, joursAvance, estRegimeLancement, phraseEssai,
   libelleLancement, libelleFinEssaiLancement, libelleDernierJourGratuit,
-  progressionVersLancement,
+  progressionVersLancement, accrocheEssai, degustationEnCours, finDegustation,
   LAUNCH_DATE_ISO, FIN_ESSAI_LANCEMENT_ISO, ESSAI_JOURS_MINIMUM,
+  ESSAI_JOURS_CGU_OCTOBRE, BASCULE_CGU_30_JOURS_ISO, FIN_INSCRIPTIONS_LANCEMENT_ISO,
 } from '../lib/lancement.js'
-import { calculerTrialEnd, trialEndCommercant, isTrialDiffereActif, getStripeTaxRateId } from '../lib/stripe-billing.js'
+import { calculerTrialEnd, trialEndCommercant, trialEndPassageVendre, isTrialDiffereActif, getStripeTaxRateId } from '../lib/stripe-billing.js'
 import { sansProse } from './lire-code.mjs'
 import { jsonLdLanding, jsonLdLandingString, echapperJsonLd, SITE_URL } from '../lib/seo-landing.js'
 import { getPrixPlan, prixTTC, TVA_ABONNEMENT_POURCENT } from '../lib/plans.js'
@@ -58,125 +59,122 @@ function sansCommentaires(src) {
 }
 
 // ═══ 1. LA RÈGLE, EXÉCUTÉE ═══════════════════════════════════════════════
-// « L'essai se termine au plus tard entre le 8 janvier 2027 et 30 jours après
-//   l'inscription. » Validée par Alex le 20/08.
+// ⚠️ REPOINTÉE LE 17/12 (brief v4 d'Alex, et son tableau du même jour) :
+//   • gratuit jusqu'au 28 février (facture le 1er mars 0 h) pour tout inscrit
+//     jusqu'au 31 janvier, quelle que soit la formule ;
+//   • ensuite, 30 jours d'essai de Vendre comptés depuis la VALIDATION ;
+//   • 🔴 et jamais moins que les 100 jours des CGU d'octobre pour un compte
+//     créé sous elles (les 30 jours n'arrivent qu'avec les CGU de janvier).
+// Les anciennes attentes (9 janvier, 100 jours pile) ont été RETIRÉES avec la
+// règle qu'elles tenaient ; celles qui portent une règle encore vraie
+// (dernier jour offert, jamais de total, jamais raccourcir) sont gardées.
 {
   const jour = (iso) => new Date(iso)
+  const belge = (d) => new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d)
 
-  // Le tableau qu'Alex a validé, cas par cas, et rien d'autre.
-  // ⚠️ REPOINTÉE LE 14/10 : le plancher est passé de 30 à 100 jours (Alex, au
-  // tableau : « 100 jours en permanence, dès l'inscription »). Les comptes
-  // d'avant l'ouverture gardent leur 8 janvier ; tous les autres ont 100
-  // journées pile, et la date de fin glisse avec l'inscription.
-  verifier('le plancher est de 100 jours (décision d’Alex du 14/10)',
-    ESSAI_JOURS_MINIMUM === 100, `${ESSAI_JOURS_MINIMUM}`)
+  verifier('le plancher de l’essai de Vendre est de 30 jours (Alex, 17/12)',
+    ESSAI_JOURS_MINIMUM === 30, `${ESSAI_JOURS_MINIMUM}`)
+  verifier('les 100 jours des CGU d’octobre restent dus (CGU 2026-10-14)',
+    ESSAI_JOURS_CGU_OCTOBRE === 100, `${ESSAI_JOURS_CGU_OCTOBRE}`)
+  verifier('🔴 les 30 jours ne jouent qu’avec les nouvelles CGU : la bascule n’est pas posée',
+    BASCULE_CGU_30_JOURS_ISO === null, String(BASCULE_CGU_30_JOURS_ISO))
+  verifier('la première facture de lancement tombe le 1er mars 2027 0 h',
+    FIN_ESSAI_LANCEMENT_ISO === '2027-03-01T00:00:00+01:00', FIN_ESSAI_LANCEMENT_ISO)
+  verifier('le régime de lancement couvre les inscrits jusqu’au 31 janvier inclus',
+    FIN_INSCRIPTIONS_LANCEMENT_ISO === '2027-02-01T00:00:00+01:00', FIN_INSCRIPTIONS_LANCEMENT_ISO)
+
+  // Le tableau de `lib/lancement.js`, sous les CGU d'octobre (aujourd'hui).
   const TABLE = [
-    { nom: 'inscrit en août 2026',   le: '2026-08-20T10:00:00+02:00', fin: '2027-01-09', jours: 142, lancement: true },
-    { nom: "inscrit la veille de l'ouverture", le: '2026-09-30T12:00:00+02:00', fin: '2027-01-09', jours: 101, lancement: true },
-    { nom: "inscrit le jour de l'ouverture", le: '2026-10-01T10:00:00+02:00', fin: '2027-01-09', jours: 100, lancement: false },
-    { nom: 'inscrit le 1er nov.',    le: '2026-11-01T14:00:00+01:00', fin: '2027-02-09', jours: 100, lancement: false },
-    { nom: 'inscrit le 20 déc.',     le: '2026-12-20T09:00:00+01:00', fin: '2027-03-30', jours: 100, lancement: false },
-    { nom: 'inscrit le 15 mars 27',  le: '2027-03-15T09:00:00+01:00', fin: '2027-06-23', jours: 100, lancement: false },
+    { nom: 'inscrit en août 2026',  le: '2026-08-20T10:00:00+02:00', fin: '2027-03-01', lancement: true },
+    { nom: 'inscrit le 1er nov.',   le: '2026-11-01T14:00:00+01:00', fin: '2027-03-01', lancement: true },
+    { nom: 'inscrit le 21 nov.',    le: '2026-11-21T10:00:00+01:00', fin: '2027-03-01', lancement: true },
+    { nom: 'inscrit le 10 déc.',    le: '2026-12-10T10:00:00+01:00', fin: '2027-03-20', lancement: true },
+    { nom: 'inscrit le 20 janv.',   le: '2027-01-20T10:00:00+01:00', fin: '2027-04-30', lancement: true },
+    { nom: 'inscrit le 10 févr.',   le: '2027-02-10T10:00:00+01:00', fin: '2027-05-21', lancement: false },
   ]
-
   for (const cas of TABLE) {
     const d = jour(cas.le)
-    // Le jour de fin se lit en heure BELGE : la fin de l'essai des « lancement »
-    // tombe à minuit pile, donc en UTC c'est encore la veille à 23 h. Comparer
-    // sur `toISOString()` rendrait le 7 janvier et ferait échouer un banc juste.
-    const finBelge = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Brussels', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(finEssai(d))
-    verifier(`fin d'essai, ${cas.nom}`, finBelge === cas.fin, `rendu ${finBelge}, attendu ${cas.fin}`)
-    verifier(`journées offertes, ${cas.nom}`, joursOfferts(d) === cas.jours, `rendu ${joursOfferts(d)}, attendu ${cas.jours}`)
+    verifier(`fin d'essai, ${cas.nom}`, belge(finEssai(d)) === cas.fin, `rendu ${belge(finEssai(d))}, attendu ${cas.fin}`)
     verifier(`régime de lancement, ${cas.nom}`, estRegimeLancement(d) === cas.lancement)
+    verifier(`🔴 jamais moins de 100 jours sous les CGU d'octobre, ${cas.nom}`, joursOfferts(d) >= 100, `${joursOfferts(d)} jours`)
   }
 
-  // ⚠️ LES BORDS, c'est là que vivent les erreurs d'un jour.
-  // Personne, JAMAIS, n'a moins de 30 jours : c'est le plancher, et c'est lui
-  // qui empêche quelqu'un inscrit le 5 janvier de payer trois jours plus tard.
-  const tardifs = ['2027-01-05T09:00:00+01:00', '2027-01-07T23:59:00+01:00', '2030-06-01T09:00:00+02:00']
-  for (const iso of tardifs) {
+  // Les NOUVELLES CGU, exécutées en simulant leur date (15 janvier) : c'est le
+  // seul moyen d'éprouver les 30 jours avant qu'ils jouent pour de vrai.
+  const B = '2027-01-15T00:00:00+01:00'
+  const NOUVELLES = [
+    { nom: 'inscrit le 20 janv., validé le 25',      le: '2027-01-20T10:00:00+01:00', valide: '2027-01-25T10:00:00+01:00', fin: '2027-03-01' },
+    { nom: 'inscrit le 31 janv. au soir, validé le 2 févr.', le: '2027-01-31T23:00:00+01:00', valide: '2027-02-02T10:00:00+01:00', fin: '2027-03-04' },
+    { nom: 'inscrit le 10 févr., validé le 12',      le: '2027-02-10T10:00:00+01:00', valide: '2027-02-12T10:00:00+01:00', fin: '2027-03-14' },
+    { nom: 'inscrit le 10 déc. (avant les nouvelles CGU)', le: '2026-12-10T10:00:00+01:00', valide: '2026-12-12T10:00:00+01:00', fin: '2027-03-20' },
+  ]
+  for (const cas of NOUVELLES) {
+    const fin = belge(finEssai(jour(cas.le), { depart: jour(cas.valide), basculeCgu: B }))
+    verifier(`nouvelles CGU, ${cas.nom}`, fin === cas.fin, `rendu ${fin}, attendu ${cas.fin}`)
+  }
+  {
+    // Une validation lente ne mange pas l'essai (question 8).
+    const inscrit = jour('2027-02-10T10:00:00+01:00')
+    const valide = jour('2027-03-20T10:00:00+01:00')
+    const fin = finEssai(inscrit, { depart: valide, basculeCgu: B })
+    verifier('🔴 les 30 jours comptent depuis la validation, pas depuis l’inscription',
+      Math.round((fin - valide) / 86400000) === 30, belge(fin))
+  }
+
+  // ⚠️ LES BORDS. Personne n'a moins de 30 jours depuis sa validation.
+  for (const iso of ['2027-02-01T00:00:00+01:00', '2027-06-01T09:00:00+02:00', '2030-06-01T09:00:00+02:00']) {
+    const d = jour(iso)
     verifier(`plancher de ${ESSAI_JOURS_MINIMUM} jours tenu (${iso.slice(0, 10)})`,
-      joursOfferts(jour(iso)) >= ESSAI_JOURS_MINIMUM,
-      `rendu ${joursOfferts(jour(iso))} jours`)
+      finEssai(d, { depart: d, basculeCgu: B }) - d >= ESSAI_JOURS_MINIMUM * 86400000)
   }
+  verifier('régime de lancement : le 31 janvier à 23 h 59 en est',
+    estRegimeLancement(jour('2027-01-31T23:59:00+01:00')) === true)
+  verifier('régime de lancement : le 1er février à 0 h n’en est plus',
+    estRegimeLancement(jour('2027-02-01T00:00:00+01:00')) === false)
 
-  // La bascule doit GLISSER, pas tomber d'une falaise : la constante cède au
-  // plancher sans qu'aucune journée ne soit perdue.
-  // ⚠️ REPOINTÉE LE 14/10 : avec 100 jours de plancher, la bascule n'est plus
-  // autour du 9 décembre mais du jour de l'ouverture (1er octobre + 100 jours
-  // tombe sur le 9 janvier).
-  const veille = joursOfferts(jour('2026-09-30T12:00:00+02:00'))
-  const bascule = joursOfferts(jour('2026-10-01T12:00:00+02:00'))
-  const apres = joursOfferts(jour('2026-10-02T12:00:00+02:00'))
-  verifier('la bascule glisse, sans marche',
-    veille >= bascule && bascule >= apres && veille - apres <= 2,
-    `${veille} puis ${bascule} puis ${apres}`)
-  verifier('et personne ne descend sous le plancher à la bascule',
-    Math.min(veille, bascule, apres) >= ESSAI_JOURS_MINIMUM)
+  // La dégustation (essayer Vendre depuis une autre formule).
+  verifier('dégustation : un inscrit de novembre essaie jusqu’au 28 février au soir',
+    degustationEnCours('2026-11-01T14:00:00+01:00', '2027-02-28T22:00:00+01:00') === true)
+  verifier('dégustation : et plus le 1er mars',
+    degustationEnCours('2026-11-01T14:00:00+01:00', '2027-03-01T00:30:00+01:00') === false)
+  verifier('🔴 dégustation : un inscrit de décembre garde ses 100 jours (CGU d’octobre)',
+    belge(finDegustation('2026-12-10T10:00:00+01:00')) === '2027-03-20')
+  verifier('dégustation, nouvelles CGU : un inscrit de janvier essaie jusqu’au 28 février',
+    belge(finDegustation('2027-01-20T10:00:00+01:00', { basculeCgu: B })) === '2027-03-01')
+  verifier('dégustation, nouvelles CGU : fermée pour un inscrit de février',
+    finDegustation('2027-02-10T10:00:00+01:00', { basculeCgu: B }) === null)
 
-  // Une date d'inscription absurde ne doit pas rendre NaN et faire écrire
-  // « NaN jours offerts » sur la page d'inscription.
   verifier("une date invalide ne fabrique pas un « NaN jours »",
     Number.isFinite(joursOfferts(new Date('pas une date'))))
   verifier("et rend une date de fin exploitable",
     !Number.isNaN(finEssai(new Date('pas une date')).getTime()))
 
-  // Les libellés, RENDUS et relus. Ils partent dans des textes contractuels.
-  // ⚠️ REPOINTÉE LE 14/10 : l'ouverture publique est fixée au 14 octobre
-  // (Alex, « tout ce soir », apps publiées).
+  // Les libellés, RENDUS et relus.
   verifier("le libellé de lancement dit « 14 octobre 2026 »",
-    libelleLancement({ avecAnnee: true }) === '14 octobre 2026',
-    libelleLancement({ avecAnnee: true }))
-  verifier("le libellé de facturation dit « 9 janvier 2027 »",
-    libelleFinEssaiLancement() === '9 janvier 2027',
-    libelleFinEssaiLancement())
-  // ⚠️ RÉORIENTÉE LE 30/09 : l'ouverture est À CONFIRMER (Alex). La phrase
-  // datée se vérifie avec `datee: true` ; la phrase d'aujourd'hui, sans date.
-  // ⚠️ REPOINTÉES LE 14/10 : la date est décidée (14 octobre) ; la forme sans
-  // date se vérifie désormais avec `datee: false`.
-  verifier('la phrase de vente annonce les 100 jours et leur point de départ (date décidée)',
-    phraseEssai(jour('2026-08-20T10:00:00+02:00'), { datee: true }) === '100 jours offerts à partir du 14 octobre'
-      && phraseEssai(jour('2026-08-20T10:00:00+02:00')) === '100 jours offerts à partir du 14 octobre',
-    phraseEssai(jour('2026-08-20T10:00:00+02:00'), { datee: true }))
-  verifier('🔴 sans date décidée, les 100 jours comptent dès l’ouverture',
-    phraseEssai(jour('2026-08-20T10:00:00+02:00'), { datee: false }) === '100 jours offerts dès l’ouverture',
-    phraseEssai(jour('2026-08-20T10:00:00+02:00'), { datee: false }))
-  verifier('et ne chiffre jamais le total avec l\'avance',
-    !/14[0-9] jours/.test(phraseEssai(jour('2026-08-20T10:00:00+02:00'))))
-  verifier("et hors régime de lancement elle retombe sur l'essai normal",
-    phraseEssai(jour('2027-06-01T10:00:00+02:00')) === "100 jours d'essai gratuit",
-    phraseEssai(jour('2027-06-01T10:00:00+02:00')))
-
-  // Les deux constantes elles-mêmes.
-  verifier("l'ouverture publique est bien au 14 octobre 2026",
-    LAUNCH_DATE_ISO.startsWith('2026-10-14'), LAUNCH_DATE_ISO)
-  verifier('la première facture de lancement tombe bien le 9 janvier 2027',
-    FIN_ESSAI_LANCEMENT_ISO.startsWith('2027-01-09'), FIN_ESSAI_LANCEMENT_ISO)
-
-  // ⚠️ LA PROMESSE PUBLIQUE, REFAITE PAR L'ADDITION.
-  // « 100 jours à partir du 1er octobre » n'est écrit nulle part : il découle
-  // des deux dates. Si l'une bouge sans l'autre, ce nombre devient 97 ou 103 et
-  // toute la communication ment sans que rien ne le signale.
-  verifier("les 100 jours promis tombent juste depuis les deux dates",
-    joursOffertsAuLancement() === 100, `${joursOffertsAuLancement()} jours`)
-  verifier('le dernier jour gratuit est la veille de la facture',
-    libelleDernierJourGratuit() === '8 janvier 2027', libelleDernierJourGratuit())
+    libelleLancement({ avecAnnee: true }) === '14 octobre 2026', libelleLancement({ avecAnnee: true }))
+  verifier('le libellé de facturation (technique, jamais affiché) dit « 1er mars 2027 »',
+    libelleFinEssaiLancement() === '1er mars 2027', libelleFinEssaiLancement())
+  verifier('le dernier jour gratuit est la veille de la facture : le 28 février',
+    libelleDernierJourGratuit() === '28 février 2027', libelleDernierJourGratuit())
   verifier('les deux libellés ne se confondent pas',
     libelleDernierJourGratuit() !== libelleFinEssaiLancement(),
-    'écrire « offert jusqu\'au 9 janvier » serait faux d\'une journée')
-
-  // L'avance, et l'addition qui la rend crédible : 42 + 100 = 142.
-  const aout = jour('2026-08-20T10:00:00+02:00')
-  // ⚠️ REPOINTÉE LE 14/10 : l'égalité « avance + 100 = total » ne tenait que
-  // pour une ouverture au 1er octobre. La promesse faite aux inscrits d'avant
-  // était « 100 jours à partir du 1er octobre », donc offert jusqu'au
-  // 8 janvier : c'est ELLE qu'on vérifie, l'ouverture ayant glissé au 14/10.
-  verifier("🔴 l'inscrit d'août garde sa promesse : offert jusqu'au 8 janvier, facturé le 9",
-    finEssai(aout).toISOString() === new Date('2027-01-09T00:00:00+01:00').toISOString()
-      && joursOfferts(aout) === 142,
-    `${finEssai(aout).toISOString()} · ${joursOfferts(aout)} jours`)
+    'écrire « offert jusqu\'au 1er mars » serait faux d\'une journée')
+  verifier('la phrase de vente dit la date, jamais un total de jours',
+    phraseEssai(jour('2026-12-17T10:00:00+01:00')) === "un essai offert jusqu'au 28 février 2027",
+    phraseEssai(jour('2026-12-17T10:00:00+01:00')))
+  verifier("et à partir du 1er février elle dit l'essai de 30 jours",
+    phraseEssai(jour('2027-02-02T10:00:00+01:00')) === "30 jours d'essai gratuit",
+    phraseEssai(jour('2027-02-02T10:00:00+01:00')))
+  verifier('l’accroche dit « gratuit jusqu’au 28 février » pendant le régime',
+    accrocheEssai(jour('2026-12-17T10:00:00+01:00')) === "gratuit jusqu'au 28 février",
+    accrocheEssai(jour('2026-12-17T10:00:00+01:00')))
+  verifier('puis « 30 jours offerts » dès le 1er février, toute seule',
+    accrocheEssai(jour('2027-02-01T10:00:00+01:00')) === '30 jours offerts',
+    accrocheEssai(jour('2027-02-01T10:00:00+01:00')))
+  verifier("l'ouverture publique est bien au 14 octobre 2026",
+    LAUNCH_DATE_ISO.startsWith('2026-10-14'), LAUNCH_DATE_ISO)
   verifier("l'avance est nulle une fois l'ouverture passée",
     joursAvance(jour('2026-11-01T14:00:00+01:00')) === 0)
   verifier("l'avance ne compte pas les jours d'une date invalide",
@@ -187,37 +185,39 @@ function sansCommentaires(src) {
 // La seule chose qui compte vraiment : le texte et l'argent doivent descendre
 // de LA MÊME fonction. Un `calculerTrialEnd` qui recalculerait de son côté est
 // exactement le défaut que ce banc existe pour empêcher.
+// ⚠️ REPOINTÉE LE 17/12 : la validation KYB compte depuis la VALIDATION
+// (`trialEndCommercant`, départ = maintenant) ; le passage d'Exister à Vendre
+// depuis le tableau de bord n'a d'essai que dans la dégustation
+// (`trialEndPassageVendre`), et paie dès le premier mois ensuite.
 {
-  // ⚠️ REPOINTÉE LE 14/10 : Stripe ne reçoit plus `calculerTrialEnd(30, maintenant)`
-  // mais `trialEndCommercant(commercant)`, comptée depuis SON inscription. Les
-  // deux voies de création passaient « 30 » en dur et comptaient depuis le jour
-  // de la validation : invisible tant que le 8 janvier gagnait, faux dès le
-  // plancher à 100 jours (le tableau de bord compte depuis `created_at`).
-  for (const iso of ['2026-08-20T10:00:00+02:00', '2026-11-01T14:00:00+01:00', '2026-12-20T09:00:00+01:00']) {
-    const d = new Date(iso)
-    const attendu = Math.floor(finEssai(d).getTime() / 1000)
-    const recu = trialEndCommercant({ created_at: iso }, { maintenant: d })
-    verifier(`Stripe reçoit la fin d'essai de la règle (${iso.slice(0, 10)})`,
+  for (const [inscrit, valide] of [
+    ['2026-08-20T10:00:00+02:00', '2026-12-18T10:00:00+01:00'],
+    ['2026-11-01T14:00:00+01:00', '2026-12-18T10:00:00+01:00'],
+    ['2026-12-10T10:00:00+01:00', '2026-12-12T10:00:00+01:00'],
+    ['2027-02-10T10:00:00+01:00', '2027-06-01T10:00:00+02:00'],
+  ]) {
+    const attendu = Math.floor(finEssai(new Date(inscrit), { depart: new Date(valide) }).getTime() / 1000)
+    const recu = trialEndCommercant({ created_at: inscrit }, { maintenant: new Date(valide) })
+    verifier(`Stripe reçoit la fin d'essai de la règle (inscrit ${inscrit.slice(0, 10)}, validé ${valide.slice(0, 10)})`,
       recu === attendu, `Stripe ${recu}, règle ${attendu}`)
   }
+  verifier('🔴 à la validation, la fin d’essai d’un inscrit de novembre est le 1er mars',
+    trialEndCommercant({ created_at: '2026-11-01T14:00:00+01:00' }, { maintenant: new Date('2026-12-18T10:00:00+01:00') }) === 1803855600)
   {
-    // Validé QUATRE JOURS après l'inscription : la fin ne bouge pas d'un jour.
     const inscrit = '2026-11-01T14:00:00+01:00'
-    const valide = new Date('2026-11-05T09:00:00+01:00')
-    verifier('🔴 la fin d’essai Stripe se compte depuis l’inscription, pas depuis la validation',
-      trialEndCommercant({ created_at: inscrit }, { maintenant: valide }) === Math.floor(finEssai(new Date(inscrit)).getTime() / 1000))
-    // Essai fini : plus de trial, il paie.
-    verifier('un passage en formule payante après l’essai n’a plus de trial',
-      trialEndCommercant({ created_at: inscrit }, { maintenant: new Date('2027-03-01T09:00:00+01:00') }) === null)
-    // Checkout refuse un trial_end à moins de 48 heures : la marge l'écarte.
+    verifier('un passage à Vendre pendant la dégustation garde la fin du 1er mars',
+      trialEndPassageVendre({ created_at: inscrit }, { maintenant: new Date('2027-01-10T09:00:00+01:00') }) === 1803855600)
+    verifier('un passage à Vendre après la dégustation n’a plus de trial',
+      trialEndPassageVendre({ created_at: inscrit }, { maintenant: new Date('2027-03-02T09:00:00+01:00') }) === null)
     verifier('à moins de 48 heures de la fin, Checkout ne reçoit pas de trial',
-      trialEndCommercant({ created_at: inscrit }, { maintenant: new Date('2027-02-08T09:00:00+01:00'), margeMs: 48 * 3600 * 1000 }) === null)
+      trialEndPassageVendre({ created_at: inscrit }, { maintenant: new Date('2027-02-27T09:00:00+01:00'), margeMs: 48 * 3600 * 1000 }) === null)
     let refuse = false
     try { trialEndCommercant({ id: 'x' }) } catch { refuse = true }
     verifier('sans date d’inscription, la fin d’essai refuse au lieu d’inventer', refuse)
+    let refusePassage = false
+    try { trialEndPassageVendre({ id: 'x' }) } catch { refusePassage = true }
+    verifier('et le passage à Vendre aussi', refusePassage)
   }
-  // Et aucune voie ne choisit plus sa durée : « trialDays: 30 » chez un
-  // appelant, c'était le chiffre écrit à la main qui contournait la règle.
   for (const chemin of ['app/api/admin/kyb/valider/route.js', 'app/api/stripe/billing/checkout/route.js', 'lib/stripe-billing.js']) {
     const code = sansProse(lire(chemin).replace(/\r\n/g, '\n'))
     verifier(`${chemin} ne passe plus de durée d’essai écrite à la main`,
@@ -231,32 +231,54 @@ function sansCommentaires(src) {
     const codeB = sansProse(lire('lib/stripe-billing.js').replace(/\r\n/g, '\n'))
     const iC = codeB.indexOf('export async function createCheckoutSession')
     const iK = codeB.indexOf('export async function creerSubscriptionAutomatique')
-    verifier('la voie Checkout calcule la fin depuis l’inscription',
-      /trialEndCommercant\(commercant/.test(codeB.slice(iC, iK)))
-    verifier('la voie du KYB calcule la fin depuis l’inscription',
+    verifier('la voie Checkout (passage à Vendre) ne donne que la dégustation',
+      /trialEndPassageVendre\(commercant/.test(codeB.slice(iC, iK)) && !/trialEndCommercant\(/.test(codeB.slice(iC, iK)))
+    verifier('la voie du KYB compte depuis la validation',
       /trialEndCommercant\(commercant/.test(codeB.slice(iK)))
   }
 
-  // Un timestamp Stripe est en SECONDES. Rendre des millisecondes donnerait un
-  // essai jusqu'en l'an 56 000, et Stripe le refuserait à la création.
+  // Un timestamp Stripe est en SECONDES.
   const t = calculerTrialEnd(30, new Date('2026-11-01T14:00:00+01:00'))
   verifier('le timestamp Stripe est en secondes, pas en millisecondes',
     t > 1_600_000_000 && t < 2_000_000_000, String(t))
-
-  // `trialDays` est le PLANCHER, pas la durée : pendant le régime de lancement
-  // il ne doit RIEN changer, sinon on aurait un compteur par commerçant.
   const aout = new Date('2026-08-20T10:00:00+02:00')
   verifier("pendant le lancement, le plancher ne déplace pas la fin d'essai",
     calculerTrialEnd(30, aout) === calculerTrialEnd(14, aout))
-  // Hors lancement, en revanche, il doit compter.
   const mars = new Date('2027-03-15T09:00:00+01:00')
-  verifier('hors lancement, le plancher redevient la durée',
-    calculerTrialEnd(30, mars) > calculerTrialEnd(14, mars))
-
+  verifier('sous les CGU d’octobre, les 100 jours dominent un plancher plus court',
+    calculerTrialEnd(30, mars) === calculerTrialEnd(14, mars))
+  verifier('et un plancher plus long compte',
+    calculerTrialEnd(200, mars) > calculerTrialEnd(30, mars))
   verifier('le régime de lancement est vu comme actif en août 2026',
     isTrialDiffereActif(aout) === true)
   verifier('et comme terminé en mars 2027',
     isTrialDiffereActif(mars) === false)
+
+  // ✅ 17/12 : LES RAPPELS J-7 ET J-3, RENDUS ET RELUS. Ils annoncent le
+  // montant TVA comprise (Stripe prélève 39 € + 21 %) et le DERNIER JOUR
+  // OFFERT, jamais l'instant technique du 1er mars.
+  {
+    const { emailTrialJMinus7, emailTrialJMinus3 } = await import('../lib/billing-emails.js')
+    const args = { nom: 'Banc', plan: 'vendre', tarif: getPrixPlan('vendre').mensuel, date_fin_essai: '2027-02-28T23:00:00.000Z' }
+    for (const [nom, fn] of [['J-7', emailTrialJMinus7], ['J-3', emailTrialJMinus3]]) {
+      const html = String(fn(args)).replace(/ | /g, ' ')
+      verifier(`le rappel ${nom} annonce le montant TVA comprise`, /47,19 € TVA comprise/.test(html) && /39,00 € HTVA/.test(html))
+      verifier(`le rappel ${nom} dit le dernier jour offert, le 28 février`, /28 février 2027/.test(html))
+      verifier(`🔴 le rappel ${nom} n'écrit jamais la date technique du 1er mars`, !/1er mars|1 mars/.test(html))
+    }
+  }
+
+  // Le script de report chez Stripe vise le même instant que la règle.
+  const script = sansProse(lire('scripts/report-essai-28-fevrier.mjs').replace(/\r\n/g, '\n'))
+  verifier('le script de report vise l’instant de `FIN_ESSAI_LANCEMENT_ISO` (1803855600)',
+    Math.floor(new Date(FIN_ESSAI_LANCEMENT_ISO).getTime() / 1000) === 1803855600 && /CIBLE_ATTENDUE = 1803855600/.test(script))
+  verifier('🔴 le script ne raccourcit jamais un essai (il ne repousse que les fins plus tôt)',
+    /sub\.trial_end < CIBLE/.test(script))
+  verifier('le script ne proratise rien', /proration_behavior: 'none'/.test(script))
+  verifier('le script ne change le prix que de Vendre',
+    /formule === 'vendre'/.test(script) && /3900/.test(script))
+  verifier('le script simule par défaut et n’écrit qu’avec --ecrire',
+    /process\.argv\.includes\('--ecrire'\)/.test(script) && /if \(!ECRIRE\)/.test(script))
 }
 
 // ═══ 2 bis. LA TVA DE L'ABONNEMENT ═══════════════════════════════════════
@@ -301,8 +323,9 @@ function sansCommentaires(src) {
   // Et ce qu'on taxe est bien le tarif réel du forfait, pas un nombre voisin.
   egal('le TTC de Communiquer part du tarif réel du forfait',
     prixTTC(getPrixPlan('communiquer').mensuel), 24.08)
+  // ⚠️ REPOINTÉE LE 17/12 : Vendre passe à 39 € HTVA (brief v4), soit 47,19 €.
   egal('le TTC de Vendre aussi',
-    prixTTC(getPrixPlan('vendre').mensuel), 60.38)
+    prixTTC(getPrixPlan('vendre').mensuel), 47.19)
   egal('Exister reste gratuit, TVA comprise',
     prixTTC(getPrixPlan('exister').mensuel), 0)
 
@@ -609,8 +632,14 @@ function sansCommentaires(src) {
   // d'accueil la laissait verte, parce que le récapitulatif de la dernière
   // étape en gardait un. Trouver un mot ne prouve rien sur les FRÈRES.
   const signup = sansCommentaires(lire('app/signup/page.js'))
-  verifier("l'inscription annonce les 100 jours",
-    /joursOffertsAuLancement\(\)/.test(signup))
+  // ⚠️ REPOINTÉE LE 17/12 : « jamais un total de jours offerts » (brief v4).
+  // L'inscription dit la DATE, lue dans la règle, à ses cinq endroits
+  // (bandeau, encart, récapitulatif deux fois, carte de formule) : on COMPTE.
+  const datesSignup = signup.split('libelleDernierJourGratuit(').length - 1
+  verifier("l'inscription annonce le dernier jour offert, lu dans la règle, partout",
+    datesSignup >= 5 && !/joursOffertsAuLancement\(\)/.test(signup), `${datesSignup} endroit(s)`)
+  verifier("🔴 l'inscription n'écrit jamais la date technique de facturation",
+    !/libelleFinEssaiLancement\(/.test(signup))
   verifier("et ne chiffre pas non plus le total avec l'avance",
     !/joursOfferts\(\)/.test(signup),
     'un seul chiffre partout : 100')
@@ -668,10 +697,16 @@ function sansCommentaires(src) {
 
   // ⚠️ Le chiffre du contrat doit être CELUI DU CODE. C'est la garde qui
   // rattrape une règle changée sans que l'exemple des CGU suive.
+  // ⚠️ REPOINTÉE LE 17/12 : le report au 28 février DONNE PLUS que l'exemple
+  // des CGU d'octobre (120 journées au lieu de 100 pour un inscrit du
+  // 1er novembre). Le contrat est un MINIMUM : le code doit rendre au moins ce
+  // qu'il promet, jamais moins. L'exemple sera réécrit avec les CGU de janvier.
   const exemple = joursOfferts(new Date('2026-11-01T12:00:00+01:00'))
-  verifier("l'exemple des CGU correspond au calcul réel",
-    new RegExp(`${exemple} journées`).test(cgu),
+  verifier("🔴 le code rend au moins les journées de l'exemple des CGU",
+    /100 journées/.test(cgu) && exemple >= 100,
     `le code rend ${exemple} journées pour une inscription au 1er novembre`)
+  verifier("et le plancher du contrat est celui du code",
+    ESSAI_JOURS_CGU_OCTOBRE === 100 && /cent \(100\) jours à compter de la création du compte/.test(cgu))
 }
 
 // ═══ 5. LE BALISAGE GOOGLE ═══════════════════════════════════════════════
@@ -729,8 +764,10 @@ function sansCommentaires(src) {
   // uniquement : la baliser sur Exister, déjà gratuite, serait absurde.
   const payantes = offres.filter(o => parseFloat(o.price) > 0)
   for (const o of payantes) {
+    // ⚠️ REPOINTÉE LE 17/12 : le dernier jour offert est le 28 février, lu
+    // dans la règle et non recopié.
     verifier(`${o.name} annonce la gratuité de lancement`,
-      /8 janvier 2027 inclus/.test(o.description))
+      o.description.includes(`${libelleDernierJourGratuit()} inclus`), o.description)
     // ⚠️ `priceValidUntil` NE DOIT PAS être posé ici. Je l'y avais mis pour
     // exprimer la fin de la gratuité : contresens. Ce champ dit quand LE PRIX
     // ANNONCÉ expire, or 19,90 €/mois n'expire pas le 9 janvier, il commence.
@@ -864,10 +901,17 @@ function sansCommentaires(src) {
   // c) L'offre est VISIBLE, et DÈS LE HAUT DE PAGE : le bouton principal la
   //    porte. ⚠️ REPOINTÉE LE 14/10 : `EncartOffreLancement` est parti, l'offre
   //    a sa section (le grand « 100 » qui monte) et son nombre vient de la règle.
+  // ⚠️ REPOINTÉES LE 17/12 : le bouton dit l'offre DU MOMENT (`TexteEssai` :
+  // « gratuit jusqu'au 28 février » pendant le régime, « 30 jours » après), et
+  // le compteur monte vers le JOUR du dernier jour offert, puis vers 30.
+  const texteEssai = reveal.slice(reveal.indexOf('function TexteEssai('), reveal.indexOf('function CompteurJours('))
   verifier("le bouton du hero porte l'offre, lue dans la règle",
-    /J&rsquo;essaie \{ESSAI_JOURS_MINIMUM\} jours, c&rsquo;est gratuit/.test(hero))
+    /<TexteEssai\/>/.test(hero)
+      && /estRegimeLancement\(\)/.test(texteEssai)
+      && /libelleDernierJourGratuit\(/.test(texteEssai)
+      && /\{ESSAI_JOURS_MINIMUM\}&nbsp;jours/.test(texteEssai))
   verifier("l'offre a sa section, et son compteur est MONTÉ",
-    /function CompteurJours\(/.test(reveal) && /<CompteurJours cible=\{ESSAI_JOURS_MINIMUM\}\/>/.test(reveal),
+    /function CompteurJours\(/.test(reveal) && /<CompteurJours cible=\{estRegimeLancement\(\)/.test(reveal),
     'un composant jamais monté est du code mort qui a l\'air vivant')
   // ⚠️ AU REPOS, LE COMPTEUR AFFICHE LE NOMBRE : il part de la cible, et ne
   // descend à zéro que pour monter sous les yeux de qui le regarde.
@@ -1012,8 +1056,10 @@ function sansCommentaires(src) {
   const encart = sansCommentaires(brut.slice(brut.indexOf('7. L\'OFFRE ET LES FORMULES'),
     brut.indexOf('8. CE QUE ÇA T\'ENGAGE')))
   verifier("le bloc de l'offre est bien découpé", encart.length > 800 && encart.length < 12000, `${encart.length} caractères`)
-  verifier("le bloc pose les 100 jours, lus dans la règle",
-    /<CompteurJours cible=\{ESSAI_JOURS_MINIMUM\}\/>/.test(encart))
+  // ⚠️ REPOINTÉE LE 17/12 : le grand chiffre est le jour du dernier jour
+  // offert pendant le régime, puis les 30 jours ; les deux lus dans la règle.
+  verifier("le bloc pose le chiffre de l'offre, lu dans la règle",
+    /<CompteurJours cible=\{estRegimeLancement\(\)[\s\S]*?libelleDernierJourGratuit\([\s\S]*?ESSAI_JOURS_MINIMUM\}\/>/.test(encart))
 
   // ⚠️ UN SEUL CHIFFRE SUR TOUTE LA PAGE (décision Alex, 20/08) :
   // « je ne veux pas qu'on annonce un chiffre en plus des 100 jours, tu es là
@@ -1029,8 +1075,13 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 14/10 : plus de « temps d'ici l'ouverture » (voir plus
   // haut). Ce que le bloc doit dire maintenant, c'est la RÈGLE nouvelle : pour
   // tout le monde, dès l'inscription, sans carte.
+  // ⚠️ REPOINTÉE LE 17/12 : pendant le régime, tout est offert dès
+  // l'inscription, quelle que soit la formule ; ensuite, 30 jours sur Vendre
+  // dès la validation du dossier.
   verifier("le bloc dit d'où partent les jours, et pour qui",
-    /dès ton inscription\. Pour tout le monde\. Tout le temps\./.test(encart))
+    /Jusque-là, tout est offert, dès ton inscription\./.test(encart)
+      && /quelle que soit ta formule/.test(encart)
+      && /jours offerts sur Vendre, dès la validation de ton dossier\./.test(encart))
   verifier("et qu'aucune carte n'est demandée",
     /sans carte de paiement/.test(encart))
   // ✅ ALEX, 14/10 : « abonnement » fait penser à engagement. Le bloc dit
@@ -1210,9 +1261,15 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 14/10 : la phrase n'est plus « {joursOffertsAuLancement()}
   // jours offerts à partir du {libelleLancement()} » mais la durée de l'essai,
   // lue dans `ESSAI_JOURS_MINIMUM`, qui pilote aussi la facture.
-  const blocsJours = reveal.split('{ESSAI_JOURS_MINIMUM} jours').length - 1
-  verifier('les jours offerts restent calculés partout où ils sont dits',
-    blocsJours >= 2, `${blocsJours} bloc(s)`)
+  // ⚠️ REPOINTÉE LE 17/12 : la page dit tantôt la DATE (régime de lancement),
+  // tantôt la DURÉE (après le 31 janvier) ; les deux restent calculées, et
+  // aucune n'est écrite en dur dans le texte.
+  const blocsJours = reveal.split('{ESSAI_JOURS_MINIMUM}&nbsp;jours').length - 1
+  const blocsDate = reveal.split('libelleDernierJourGratuit(').length - 1
+  const texteVisible = sansCommentaires(reveal)
+  verifier('les jours et la date de l’offre restent calculés partout où ils sont dits',
+    blocsJours >= 3 && blocsDate >= 4 && !/28 février|30&nbsp;jours|30 jours offerts/.test(texteVisible),
+    `${blocsJours} durée(s), ${blocsDate} date(s)`)
 
   // ⚠️ UN SEUL GESTE PAR PUBLIC (Alex, 26/08 : « le commerçant ne sait pas où
   // il doit s'inscrire »). Le formulaire de préinscription proposait EN PLUS

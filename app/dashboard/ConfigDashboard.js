@@ -46,7 +46,7 @@ import { TYPE_PANIER, accrocheOffrePanier } from '@/lib/offre-panier'
 // dates, comme avant.
 const RECURRENCE_VIDE = { recurrence: '', jours_semaine: [], rang_mois: '1', jour_semaine_mois: '6', intervalle_jours: '7', sans_fin: false }
 import { PACKS_SMS } from '@/lib/packs-sms'
-import { avantLancement, libelleLancement, degustationEnCours, libelleDernierJourGratuit, dernierJourGratuit, dernierJourAvant, estRegimeLancement } from '@/lib/lancement'
+import { avantLancement, libelleLancement, degustationEnCours, libelleDernierJourGratuit, dernierJourGratuit, dernierJourAvant, estRegimeLancement, libelleDate } from '@/lib/lancement'
 import { formaterBCECompact } from '@/lib/kyb'
 import { HORIZONS_BOUTIQUE, horizonBoutique } from '@/lib/ouverture'
 import {
@@ -19215,7 +19215,12 @@ function BandeauEssai({ commercant, onEssayer, onRevenir = null }) {
   const proposable = essaiProposable(commercant)
   if (!enEssai && !proposable) return null
 
-  const jusquAu = libelleDernierJourGratuit()
+  // ✅ 17/12 : SA date, plus la date commune. Le 28 février pour presque tout
+  // le monde, mais un compte couvert par les 100 jours des CGU d'octobre (créé
+  // après le 21 novembre) va plus loin, et doit le lire.
+  const finPropre = dernierJourGratuit(commercant.created_at)
+  const jusquAu = finPropre ? libelleDate(finPropre, { avecAnnee: true }) : libelleDernierJourGratuit()
+  const jusquAuCourt = finPropre ? libelleDate(finPropre) : libelleDernierJourGratuit({ avecAnnee: false })
   const cadre = {
     display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
     background: '#F8F6FF', border: `1px solid ${T.pale}`, borderRadius: 14,
@@ -19260,7 +19265,7 @@ function BandeauEssai({ commercant, onEssayer, onRevenir = null }) {
       </p>
       <button onClick={() => onEssayer('vendre')}
         style={{ background: T.main, color: '#fff', border: 'none', fontFamily: '"DM Sans", sans-serif', fontWeight: 800, fontSize: 12.5, padding: '9px 16px', borderRadius: 100, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-        Essayer jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}
+        Essayer jusqu&rsquo;au {jusquAuCourt}
       </button>
     </div>
   )
@@ -20193,6 +20198,14 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
   // Et on se TAIT quand le compte est nul : écrire « 0 habitant » sous une
   // fonction qu'on espère lui voir prendre est le meilleur moyen de l'en
   // dissuader.
+  // ✅ 17/12 : le dernier jour offert de CE commerçant (le 28 février pour
+  // presque tous, plus tard pour un compte couvert par les 100 jours des CGU
+  // d'octobre), jamais la date commune.
+  const jusquAuPropre = (avecAnnee = true) => {
+    const d = dernierJourGratuit(commercant?.created_at)
+    return d ? libelleDate(d, { avecAnnee }) : libelleDernierJourGratuit({ avecAnnee })
+  }
+
   async function proposerFonction(t) {
     const forfait = planPourGarder(commercant, t.feature)
     if (!forfait) return
@@ -20202,7 +20215,7 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
     const essaiOuvert = t.etat === FONCTION_ESSAI_POSSIBLE
 
     const message = essaiOuvert
-      ? `${t.label} fait partie de ${nomForfait} (${prix?.label_mensuel || ''}). Tu peux l'essayer, avec tout le reste de ${nomForfait}, jusqu'au ${libelleDernierJourGratuit()} inclus. Sans carte, et sans engagement.`
+      ? `${t.label} fait partie de ${nomForfait} (${prix?.label_mensuel || ''}). Tu peux l'essayer, avec tout le reste de ${nomForfait}, jusqu'au ${jusquAuPropre()} inclus. Sans carte, et sans engagement.`
       : `${t.label} fait partie de ${nomForfait}. ${prix?.label_mensuel || ''}.`
 
     const choix = await confirmer({
@@ -20211,7 +20224,7 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
       details: signal || null,
       actions: essaiOuvert
         ? [
-            { valeur: 'essayer', label: `Essayer jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}`, ton: 'principal' },
+            { valeur: 'essayer', label: `Essayer jusqu'au ${jusquAuPropre(false)}`, ton: 'principal' },
             { valeur: 'rien', label: 'Plus tard', ton: 'neutre' },
           ]
         : [
@@ -20234,7 +20247,7 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
       .eq('id', commercantId)
     if (error) { showToast(`L'essai n'a pas pu démarrer : ${error.message}`, 'error'); return }
     await rechargerCommercant()
-    showToast(`Tu essaies ${getPlanLabel(forfait)} jusqu'au ${libelleDernierJourGratuit()} inclus.`, 'success')
+    showToast(`Tu essaies ${getPlanLabel(forfait)} jusqu'au ${jusquAuPropre()} inclus.`, 'success')
   }
 
   // ✅ ALEX, 17/10 : revenir à sa formule d'origine pendant l'essai. Deux
@@ -20249,7 +20262,7 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
     const choix = await confirmer({
       titre: `Revenir à ${origine} ?`,
       message: `Tu arrêtes l’essai de ${essai} maintenant : ses fonctions se ferment tout de suite, pour toi et pour tes clients. Ce qu’ils ont déjà commandé, réservé ou acheté chez toi reste à honorer, et tu le retrouves comme avant.`,
-      details: `Tu pourras réessayer ${essai} jusqu’au ${libelleDernierJourGratuit()} inclus. Ta formule ${origine} ne change pas.`,
+      details: `Tu pourras réessayer ${essai} jusqu’au ${jusquAuPropre()} inclus. Ta formule ${origine} ne change pas.`,
       actions: [
         { valeur: 'revenir', label: `Revenir à ${origine}`, ton: 'principal' },
         { valeur: 'rien', label: `Garder l’essai`, ton: 'neutre' },

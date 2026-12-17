@@ -58,7 +58,14 @@ import { feuilleEnSvg, svgEnPng, feuillesEnPdf, telecharger, DPI_IMPRESSION } fr
 // prix écrit en dur sur un papier plastifié ne se corrige plus.
 import { getPrixPlan } from '@/lib/plans'
 import { euros } from '@/lib/montants'
-import { ESSAI_JOURS_MINIMUM } from '@/lib/lancement'
+import { ESSAI_JOURS_MINIMUM, estRegimeLancement, libelleDernierJourGratuit } from '@/lib/lancement'
+
+// ✅ 17/12 (tableau d'Alex) : le kit papier suit l'offre du moment, comme la
+// landing. Jusqu'au 31 janvier, « tout est offert jusqu'au 28 février » ;
+// dès le 1er février, « 30 jours offerts sur Vendre ». Un papier tiré en
+// janvier dit donc le 28 février : il ne se périme qu'avec l'offre elle-même.
+const REGIME = () => estRegimeLancement()
+const DERNIER_JOUR = () => libelleDernierJourGratuit({ avecAnnee: false })
 // Le téléphone de l'entreprise (appel et WhatsApp) et l'encodage offert : la
 // même source que la landing.
 import { TELEPHONE_AFFICHE, ENCODAGE_OFFERT } from '@/lib/contact'
@@ -580,7 +587,7 @@ export default function KitCommercant() {
                   </p>
                   {/* ⚠️ LA RÈGLE, PAS UNE DATE : lue dans `lib/lancement.js`. */}
                   <p style={{ margin: '3mm 0 0', fontSize: '13pt', fontWeight: 800, letterSpacing: '-.015em', lineHeight: 1.2, color: MENTHE }}>
-                    {ESSAI_JOURS_MINIMUM} jours offerts, dès ton inscription.
+                    {REGIME() ? <>Tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : <>{ESSAI_JOURS_MINIMUM} jours offerts sur Vendre.</>}
                   </p>
                   <p style={{ margin: '1.8mm 0 0', fontSize: '9.6pt', lineHeight: 1.4, fontWeight: 600, color: T.light }}>
                     {/* ✅ Alex, 14/10 : la phrase entière plutôt que « Retourne la
@@ -616,7 +623,7 @@ export default function KitCommercant() {
                 <h2 style={S.h2}>Trois étapes. Zéro risque.</h2>
                 <div style={{ margin: '5mm 0 0', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5mm' }}>
                   {[
-                    { titre: 'Tu t’inscris.', texte: <>Ton numéro d&rsquo;entreprise suffit, sans carte ni contrat. Tes {ESSAI_JOURS_MINIMUM} jours offerts commencent.</> },
+                    { titre: 'Tu t’inscris.', texte: <>Ton numéro d&rsquo;entreprise suffit, sans carte ni contrat. {REGIME() ? <>Tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : <>Avec Vendre, tes {ESSAI_JOURS_MINIMUM} jours offerts commencent à la validation.</>}</> },
                     // ⚠️ L'ENCODAGE OFFERT SUIT SON DRAPEAU, COMME LA LANDING. Mais
                     // un papier ne s'efface pas : tiré pendant l'offre, il la
                     // promet encore après. D'où « en ce moment ».
@@ -650,13 +657,17 @@ export default function KitCommercant() {
 
                 {/* ══ L'OFFRE, EN GRAND ══ Le « 100 » de la landing. */}
                 <div style={{ margin: '5mm 0 0', background: T.ink, color: '#fff', borderRadius: '4.5mm', padding: '4mm 7mm', display: 'flex', alignItems: 'center', gap: '6mm' }}>
-                  <span style={{ fontSize: '52pt', lineHeight: .9, fontWeight: 800, letterSpacing: '-.05em', color: T.light, flexShrink: 0 }}>{ESSAI_JOURS_MINIMUM}</span>
+                  <span style={{ fontSize: '52pt', lineHeight: .9, fontWeight: 800, letterSpacing: '-.05em', color: T.light, flexShrink: 0 }}>{REGIME() ? DERNIER_JOUR().split(' ')[0] : ESSAI_JOURS_MINIMUM}</span>
                   <div>
                     <p style={{ margin: 0, fontSize: '17pt', lineHeight: 1.12, fontWeight: 800, letterSpacing: '-.02em', wordSpacing: '.05em' }}>
-                      jours pour tout essayer. Pour tout le monde. Tout le temps.
+                      {REGIME()
+                        ? <>{DERNIER_JOUR().split(' ').slice(1).join(' ')}. Jusque-là, tout est offert, pour tout le monde.</>
+                        : <>jours pour tout essayer Vendre, dès la validation de ton dossier.</>}
                     </p>
                     <p style={{ margin: '2mm 0 0', fontSize: '9.8pt', lineHeight: 1.4, fontWeight: 600, color: T.light }}>
-                      Les trois formules, dès ton inscription, sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.
+                      {REGIME()
+                        ? <>Commandes, rendez-vous, réservations, carte de fidélité, quelle que soit ta formule, sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.</>
+                        : <>Sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.</>}
                     </p>
                   </div>
                 </div>
@@ -764,7 +775,7 @@ export default function KitCommercant() {
             <div style={{ background: T.panel, color: '#fff', padding: '3.2mm 6mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3mm' }}>
               {/* 🔴 14/10 : « Gratuit jusqu'au 8 janvier 2027 » était FAUX depuis
                   les 100 jours permanents. La règle, jamais une date. */}
-              <p style={{ margin: 0, fontSize: '8pt', fontWeight: 800, letterSpacing: '-.01em' }}>{ESSAI_JOURS_MINIMUM} jours offerts, dès l&rsquo;inscription</p>
+              <p style={{ margin: 0, fontSize: '8pt', fontWeight: 800, letterSpacing: '-.01em' }}>{REGIME() ? <>Tout offert jusqu&rsquo;au {DERNIER_JOUR()}</> : <>{ESSAI_JOURS_MINIMUM} jours offerts sur Vendre</>}</p>
               <span style={{ fontSize: '7pt', fontWeight: 700, color: T.light }}>yoppaa.app/pro</span>
             </div>
           </div>

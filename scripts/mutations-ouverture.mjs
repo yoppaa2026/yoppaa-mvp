@@ -65,12 +65,24 @@ const MUTATIONS = [
   { nom: '🔴 le merci du formulaire n annonce plus l arrivée des commerçants',
     fichier: REVEAL, de: "'Bien reçu 🟣 On te prévient dès que tes commerçants arrivent sur Yoppaa. À très vite !'", vers: "'Bien reçu 🟣 On te prévient dès l’ouverture. À très vite !'" },
   // ─── L ESSAI DE 100 JOURS, DES L INSCRIPTION (14/10, decision d Alex) ───
+  // ⚠️ ANCRES REPOINTÉES LE 17/12 : le plancher de l'essai est passé à 30
+  // jours (brief v4) ; ce qui ne doit plus bouger, ce sont les 100 jours dus
+  // sous les CGU d'octobre, et la bascule non posée.
   { nom: '🔴 le plancher retombe a trente jours',
-    fichier: LIB, de: 'export const ESSAI_JOURS_MINIMUM = 100', vers: 'export const ESSAI_JOURS_MINIMUM = 30' },
+    fichier: LIB, de: 'export const ESSAI_JOURS_CGU_OCTOBRE = 100', vers: 'export const ESSAI_JOURS_CGU_OCTOBRE = 30' },
+  { nom: '🔴 les 30 jours jouent avant les nouvelles CGU',
+    fichier: LIB, de: 'export const BASCULE_CGU_30_JOURS_ISO = null', vers: "export const BASCULE_CGU_30_JOURS_ISO = '2026-10-01T00:00:00+02:00'" },
+  { nom: '🔴 le report au 1er mars est oublié',
+    fichier: LIB, de: "  || '2027-03-01T00:00:00+01:00'", vers: "  || '2027-01-09T00:00:00+01:00'" },
+  { nom: '🔴 les 30 jours se recomptent depuis l inscription',
+    fichier: 'lib/stripe-billing.js', de: '  const fin = finEssai(inscription, { depart: maintenant })', vers: '  const fin = finEssai(inscription)' },
   { nom: '🔴 la validation du dossier ne lit plus la date d inscription',
     fichier: 'app/api/admin/kyb/valider/route.js', de: 'stripe_customer_id, stripe_subscription_id, created_at', vers: 'stripe_customer_id, stripe_subscription_id' },
+  // ⚠️ ANCRE REPOINTÉE LE 17/12 : Checkout appelle `trialEndPassageVendre`.
   { nom: '🔴 Checkout recompte l essai depuis aujourd hui',
-    fichier: 'lib/stripe-billing.js', de: '  const trialEnd = trialEndCommercant(commercant, { margeMs: MARGE_TRIAL_CHECKOUT_MS })', vers: '  const trialEnd = calculerTrialEnd()' },
+    fichier: 'lib/stripe-billing.js', de: '  const trialEnd = trialEndPassageVendre(commercant, { margeMs: MARGE_TRIAL_CHECKOUT_MS })', vers: '  const trialEnd = calculerTrialEnd()' },
+  { nom: '🔴 un Exister qui monte tard reçoit 30 jours d essai',
+    fichier: 'lib/stripe-billing.js', de: '  const trialEnd = trialEndPassageVendre(commercant, { margeMs: MARGE_TRIAL_CHECKOUT_MS })', vers: '  const trialEnd = trialEndCommercant(commercant, { margeMs: MARGE_TRIAL_CHECKOUT_MS })' },
   { nom: '🔴 un appelant reecrit sa duree d essai a la main',
     fichier: 'app/api/stripe/billing/checkout/route.js', de: '      cancelUrl,', vers: '      cancelUrl,\n      trialDays: 30,' },
   // ─── LES DEUX TEMPS ET L ADRESSE DU TABLEAU DE BORD (banc des emails) ───

@@ -1003,8 +1003,14 @@ const egal = (nom, obtenu, attendu) =>
       /useQr\(urlQr\(`kit-\$\{seg\.cle\}`\)\)/.test(kit) && /#commercants`/.test(kit))
     verifie('🔴 plus de « place de marché » (formule abandonnée)',
       !/place de march|places de march/i.test(kit))
-    verifie('🔴 aucune date de fin de gratuité imprimée, ni sur l’A4 ni sur la carte',
-      !/8 janvier|9 janvier|jusqu&rsquo;au|Gratuit jusqu/.test(kit))
+    // ⚠️ REPOINTÉE LE 17/12 (tableau d'Alex) : le kit dit « tout est offert
+    // jusqu'au 28 février » jusqu'au 31 janvier, puis les 30 jours. La date
+    // est donc permise, mais LUE DANS LA RÈGLE, jamais écrite à la main.
+    verifie('🔴 aucune date de fin de gratuité écrite à la main, ni sur l’A4 ni sur la carte',
+      !/8 janvier|9 janvier|28 février|1er mars/.test(kit))
+    verifie('la date de l’offre vient de la règle, et bascule seule le 1er février',
+      (kit.match(/DERNIER_JOUR\(\)/g) || []).length >= 4 && (kit.match(/REGIME\(\)/g) || []).length >= 4
+        && /libelleDernierJourGratuit\(/.test(kit) && /estRegimeLancement\(\)/.test(kit))
     verifie('🔴 les jours offerts viennent de la règle, partout où ils sont dits',
       (kit.match(/\{ESSAI_JOURS_MINIMUM\} jours offerts/g) || []).length >= 3)
     verifie('🔴 plus de délai inventé (« cinq minutes »)', !/cinq minutes/.test(kit))

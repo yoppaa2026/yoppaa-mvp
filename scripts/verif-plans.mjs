@@ -215,8 +215,10 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
 // matin-là est aujourd'hui invisible en production, il ne se relit pas, il se
 // fait tourner.
 {
+  // ⚠️ REPOINTÉE LE 17/12 : la dégustation court jusqu'au 28 février (brief
+  // v4), « après » passe du 1er février au 2 mars.
   const PENDANT = new Date('2026-11-15T10:00:00Z')   // dégustation en cours
-  const APRES   = new Date('2027-02-01T10:00:00Z')   // dégustation terminée
+  const APRES   = new Date('2027-03-02T10:00:00Z')   // dégustation terminée
   const INSCRIT = '2026-08-20T09:00:00Z'
 
   const boulanger = { plan: 'exister', categorie: 'alimentaire', created_at: INSCRIT }
@@ -241,7 +243,7 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
     && peut(essayeur, 'commande', PENDANT) === true)
   verifier('et l\'écran doit le dire : la fonction est EN ESSAI, pas incluse',
     statutFonction(essayeur, 'commande', PENDANT) === FONCTION_EN_ESSAI)
-  verifier('après le 9 janvier, l\'essai ne donne plus rien',
+  verifier('après le 28 février, l\'essai ne donne plus rien',
     planEffectif(essayeur, APRES) === 'exister'
     && peut(essayeur, 'commande', APRES) === false
     && statutFonction(essayeur, 'commande', APRES) === FONCTION_FERMEE)
@@ -602,8 +604,10 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
   const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Brussels' })
   verifier('la facture du 9 janvier à minuit laisse le 8 comme dernier jour offert',
     fmt.format(dernierJourAvant('2027-01-08T23:00:00Z')) === '8 janvier')
+  // ⚠️ REPOINTÉE LE 17/12 : la facture de lancement passe au 1er mars 0 h.
   verifier('et le même jour que la dégustation de ce commerçant',
-    fmt.format(dernierJourAvant('2027-01-08T23:00:00Z')) === fmt.format(dernierJourGratuit(iconic.created_at)))
+    fmt.format(dernierJourAvant('2027-02-28T23:00:00Z')) === fmt.format(dernierJourGratuit(iconic.created_at))
+      && fmt.format(dernierJourGratuit(iconic.created_at)) === '28 février')
   verifier('une date illisible ne s\'invente pas', dernierJourAvant('n importe quoi') === null && dernierJourAvant(null) === null)
 
   // L'ÉCRAN.

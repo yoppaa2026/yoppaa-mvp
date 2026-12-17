@@ -35,10 +35,10 @@ import SelecteurTypes from '@/app/components/SelecteurTypes'
 import { estFoodTruck } from '@/lib/types-commerce'
 import { euros } from '@/lib/montants'
 import {
-  avantLancement, estRegimeLancement, joursOffertsAuLancement,
-  libelleFinEssaiLancement, libelleDernierJourGratuit, ESSAI_JOURS_MINIMUM,
+  avantLancement, estRegimeLancement,
+  libelleDernierJourGratuit, ESSAI_JOURS_MINIMUM,
   // L'ouverture à confirmer (30/09) : datée ou « très bientôt ».
-  quandOuverture, depuisLOuverture,
+  quandOuverture,
 } from '@/lib/lancement'
 
 // ─── SKIP-LOGIC (esprit ODOO : adaptive selon plan + categorie) ────────────────
@@ -562,13 +562,13 @@ function Etape1Compte({ session, commercant, onCompte }) {
               <>
                 La formule <span style={{ color: T.light }}>Exister</span> est gratuite à vie.
                 {' '}<span style={{ color: T.light }}>Communiquer</span> et <span style={{ color: T.light }}>Vendre</span> te sont
-                offertes <span style={{ color: T.light }}>{joursOffertsAuLancement()} jours</span> {depuisLOuverture()}, et le temps d’ici là pour tout préparer.
+                offertes <span style={{ color: T.light }}>jusqu’au {libelleDernierJourGratuit({ avecAnnee: false })}</span> inclus : commandes, rendez-vous, réservations, carte de fidélité.
               </>
             ) : (
               <>
                 La formule <span style={{ color: T.light }}>Exister</span> est gratuite à vie.
-                {' '}<span style={{ color: T.light }}>Communiquer</span> et <span style={{ color: T.light }}>Vendre</span> incluent
-                {' '}{ESSAI_JOURS_MINIMUM} jours d&apos;essai gratuit.
+                {' '}Choisis <span style={{ color: T.light }}>Vendre</span> : tes
+                {' '}{ESSAI_JOURS_MINIMUM} premiers jours sont offerts, comptés depuis la validation de ton dossier.
               </>
             )}
           </p>
@@ -658,7 +658,7 @@ function Etape1Compte({ session, commercant, onCompte }) {
         <EncartChoix titre="Prends la formule dont tu as besoin, pas la plus prudente">
           {estRegimeLancement()
             ? <>Jusqu’au {libelleDernierJourGratuit()} inclus, les trois formules sont gratuites et aucune carte ne t’est demandée.</>
-            : <>Pendant tes {ESSAI_JOURS_MINIMUM} premiers jours, les trois formules sont gratuites et aucune carte ne t’est demandée.</>}
+            : <>Avec Vendre, tes {ESSAI_JOURS_MINIMUM} premiers jours sont offerts, comptés depuis la validation de ton dossier, et aucune carte ne t’est demandée.</>}
           <span style={{ display: 'block', marginTop: 6 }}>
             À la fin de l’essai, tu décides : tu continues, ou tu repasses en Exister, qui reste gratuite,
             et tu gardes ta fiche. Tu changes de formule quand tu veux depuis ton tableau de bord,
@@ -1412,7 +1412,7 @@ function BandeauRecapPlan({ plan }) {
       </div>
     )
   }
-  const tarifFormate = tarif.mensuel.toFixed(2).replace('.', ',')
+  const tarifFormate = Number.isInteger(tarif.mensuel) ? String(tarif.mensuel) : tarif.mensuel.toFixed(2).replace('.', ',')
   return (
     <div style={{ background: `linear-gradient(135deg, ${T.pale} 0%, #fff 100%)`, border: `1px solid ${T.light}66`, borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
@@ -1426,8 +1426,8 @@ function BandeauRecapPlan({ plan }) {
       </div>
       <p style={{ fontSize: 12.5, color: T.deep, margin: 0, lineHeight: 1.5 }}>
         {estRegimeLancement()
-          ? <>Aucun prélèvement avant le <strong>{libelleFinEssaiLancement()}</strong>. </>
-          : <>Aucun prélèvement pendant {ESSAI_JOURS_MINIMUM} jours. </>}
+          ? <>Rien n’est prélevé jusqu’au <strong>{libelleDernierJourGratuit()}</strong> inclus. </>
+          : <>Rien n’est prélevé pendant {ESSAI_JOURS_MINIMUM} jours, comptés depuis la validation de ton dossier. </>}
         Ensuite, <strong>{tarifFormate}&euro; HTVA / mois</strong>,
         sans engagement, résiliable à tout moment. On te demandera de renseigner tes
         informations de paiement après validation de ta fiche par l&rsquo;équipe Yoppaa.

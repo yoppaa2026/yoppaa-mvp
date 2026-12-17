@@ -14,8 +14,10 @@
 //     et à jour, et le commerçant qu'on recrute est souvent leur client ;
 //   • le titre dit ce qui nous différencie : les autres prennent des
 //     commandes, Yoppaa amène des clients, et pour tout le monde ;
-//   • 100 jours d'essai EN PERMANENCE, comptés dès l'inscription : la page
-//     n'affiche plus aucune date d'offre (`ESSAI_JOURS_MINIMUM`) ;
+//   • ✅ 17/12 (tableau d'Alex) : « gratuit jusqu'au 28 février » jusqu'au
+//     31 janvier, alignée sur les publications Facebook, puis « 30 jours
+//     offerts » dès le 1er février, toute seule (`estRegimeLancement`). Jamais
+//     un total de jours pendant le régime de lancement ;
 //   • « abonnement » fait penser à « engagement » : la page dit que rien
 //     n'enferme, et que la page reste quand on part. « Yopper un jour, Yopper
 //     toujours. »
@@ -33,6 +35,7 @@ import YoppaaLogo from '@/app/components/YoppaaLogo'
 import BandeDefilante from '@/app/components/BandeDefilante'
 import {
   libelleLancement, ESSAI_JOURS_MINIMUM,
+  estRegimeLancement, libelleDernierJourGratuit,
   progressionVersLancement, joursAvantLancement,
   // L'ouverture à confirmer (Alex, 30/09 au soir) : sans date décidée, ni date
   // ni compte à rebours, seulement « dès l'ouverture ».
@@ -511,6 +514,20 @@ function ResultatCalcul({ mode, vide, ecart, nb, formule, nomFormule, seuil }) {
 // ⚠️ AU REPOS, IL AFFICHE LE BON NOMBRE. L'animation ne part que si la section
 // entre à l'écran ; sans observateur, sans mouvement autorisé, ou sur une
 // capture d'aperçu, on lit directement le nombre, jamais un zéro.
+// ✅ 17/12 : LE BOUTON D'ESSAI SUIT L'OFFRE DU MOMENT. Jusqu'au 31 janvier,
+// « gratuit jusqu'au 28 février » (comme les publications Facebook) ; dès le
+// 1er février, « 30 jours ». Calculé au rendu : la bascule se fait seule.
+function TexteEssai({ court = false }) {
+  if (estRegimeLancement()) {
+    return court
+      ? <>J&rsquo;essaie gratuitement</>
+      : <>J&rsquo;essaie, c&rsquo;est gratuit jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}</>
+  }
+  return court
+    ? <>J&rsquo;essaie {ESSAI_JOURS_MINIMUM}&nbsp;jours</>
+    : <>J&rsquo;essaie {ESSAI_JOURS_MINIMUM}&nbsp;jours, c&rsquo;est gratuit</>
+}
+
 function CompteurJours({ cible }) {
   const [valeur, setValeur] = useState(cible)
   const ref = useRef(null)
@@ -730,7 +747,7 @@ function OnTeRappelle({ siteKey }) {
             <div className="lp-rappel-merci">
               <p className="lp-rappel-merci-titre">C&rsquo;est noté 🟣</p>
               <p>On te rappelle très vite au numéro que tu nous as donné. Pendant ce temps, rien ne t&rsquo;empêche d&rsquo;ouvrir ta page&nbsp;: c&rsquo;est gratuit.</p>
-              <Link href="/signup" className="lp-btn lp-btn-main">J&rsquo;essaie {ESSAI_JOURS_MINIMUM}&nbsp;jours, c&rsquo;est gratuit</Link>
+              <Link href="/signup" className="lp-btn lp-btn-main"><TexteEssai/></Link>
             </div>
           ) : (
             <form onSubmit={envoyer}>
@@ -778,7 +795,7 @@ function BarrePouce({ visible }) {
   return (
     <div className={`lp-pouce${visible ? ' lp-pouce-on' : ''}`} aria-hidden={!visible}>
       <Link href="/signup" className="lp-pouce-principal" tabIndex={visible ? 0 : -1}>
-        J&rsquo;essaie {ESSAI_JOURS_MINIMUM}&nbsp;jours
+        <TexteEssai court/>
       </Link>
       <a href="#rappel" className="lp-pouce-secondaire" tabIndex={visible ? 0 : -1}>On m&rsquo;appelle</a>
     </div>
@@ -1126,7 +1143,7 @@ export default function LandingReveal({ referent = null }) {
             )}
             <div className="lp-ctas">
               <Link href="/signup" className="lp-btn lp-btn-main">
-                J&rsquo;essaie {ESSAI_JOURS_MINIMUM} jours, c&rsquo;est gratuit <Icone d={I.fleche} size={18} sw={2.4}/>
+                <TexteEssai/> <Icone d={I.fleche} size={18} sw={2.4}/>
               </Link>
               <button type="button" onClick={() => allerAuForm('yopper')} className="lp-btn lp-btn-fantome">
                 {LIBELLE_HABITANT}
@@ -1286,7 +1303,9 @@ export default function LandingReveal({ referent = null }) {
             Tu n&rsquo;as pas ouvert ton commerce pour bosser pour quelqu&rsquo;un d&rsquo;autre.
           </p>
           <p className="lp-convaincre">
-            Et pour t&rsquo;en convaincre&nbsp;: {ESSAI_JOURS_MINIMUM}&nbsp;jours pour tout essayer, sans carte. Ta page, elle, reste gratuite à vie.
+            {estRegimeLancement()
+              ? <>Et pour t&rsquo;en convaincre&nbsp;: tout est offert jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, sans carte. Ta page, elle, reste gratuite à vie.</>
+              : <>Et pour t&rsquo;en convaincre&nbsp;: {ESSAI_JOURS_MINIMUM}&nbsp;jours pour tout essayer avec Vendre, sans carte. Ta page, elle, reste gratuite à vie.</>}
           </p>
         </div>
       </section>
@@ -1296,19 +1315,36 @@ export default function LandingReveal({ referent = null }) {
         <div className="lp-wrap">
           <div className="lp-offre">
             <div className="lp-offre-nombre">
-              <CompteurJours cible={ESSAI_JOURS_MINIMUM}/>
+              {/* ✅ 17/12 : pendant le régime de lancement, le grand chiffre
+                  est le JOUR du dernier jour offert (« 28 », suivi de
+                  « février. »), jamais un total de jours. Ensuite, les 30 jours.
+                  Les deux viennent de `lib/lancement.js`, comme la facture. */}
+              <CompteurJours cible={estRegimeLancement()
+                ? Number(libelleDernierJourGratuit({ avecAnnee: false }).split(' ')[0]) || ESSAI_JOURS_MINIMUM
+                : ESSAI_JOURS_MINIMUM}/>
               <span className="lp-points" aria-hidden="true"><i/><i/><i/></span>
             </div>
             <div>
-              {/* ✅ 14/10, Alex : les 100 jours EN PERMANENCE, la marque de
-                  fabrique. Le nombre vient de `lib/lancement.js`, comme la
-                  facture : ils ne peuvent pas diverger. */}
-              <h2 className="lp-h2 lp-h2-encre">jours offerts, dès ton inscription. Pour tout le monde. Tout le temps.</h2>
-              <p className="lp-texte">
-                Tu viens parce que c&rsquo;est gratuit et sans contrainte. Tu restes parce que c&rsquo;est utile.
-                Pendant ces jours-là, tu essaies tout, les trois formules, sans carte de paiement&nbsp;: rien ne se
-                déclenche dans ton dos.
-              </p>
+              {estRegimeLancement() ? (
+                <>
+                  <h2 className="lp-h2 lp-h2-encre">{libelleDernierJourGratuit({ avecAnnee: false }).split(' ').slice(1).join(' ')}. Jusque-là, tout est offert, dès ton inscription.</h2>
+                  <p className="lp-texte">
+                    Tu viens parce que c&rsquo;est gratuit et sans contrainte. Tu restes parce que c&rsquo;est utile.
+                    Jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, tu essaies tout, quelle que soit ta formule&nbsp;:
+                    commandes, rendez-vous, réservations, carte de fidélité. Sans carte de paiement&nbsp;: rien ne se
+                    déclenche dans ton dos.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h2 className="lp-h2 lp-h2-encre">jours offerts sur Vendre, dès la validation de ton dossier.</h2>
+                  <p className="lp-texte">
+                    Tu viens parce que c&rsquo;est gratuit et sans contrainte. Tu restes parce que c&rsquo;est utile.
+                    Pendant ces jours-là, tu essaies tout Vendre, sans carte de paiement&nbsp;: rien ne se
+                    déclenche dans ton dos.
+                  </p>
+                </>
+              )}
             </div>
           </div>
 
@@ -1375,7 +1411,7 @@ export default function LandingReveal({ referent = null }) {
             </p>
             <p className="lp-signature">Yopper un jour, Yopper toujours.</p>
             <Link href="/signup" className="lp-btn lp-btn-main lp-liberte-cta">
-              J&rsquo;essaie {ESSAI_JOURS_MINIMUM} jours, c&rsquo;est gratuit <Icone d={I.fleche} size={18} sw={2.4}/>
+              <TexteEssai/> <Icone d={I.fleche} size={18} sw={2.4}/>
             </Link>
           </div>
         </div>

@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { lireImpersonation, verifierImpersonation, effacerImpersonation, messageImpersonation } from '@/lib/impersonation'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PLAN_LABEL, prixTTC, TVA_ABONNEMENT_POURCENT } from '@/lib/plans'
+import { PLAN_LABEL, prixTTC, TVA_ABONNEMENT_POURCENT, getPrixPlan } from '@/lib/plans'
 import { euros } from '@/lib/montants'
 import { estRegimeLancement, libelleDernierJourGratuit, dernierJourAvant, ESSAI_JOURS_MINIMUM } from '@/lib/lancement'
 import { estAdresseAdmin } from '@/lib/admin-identite'
@@ -33,11 +33,14 @@ const T = {
   muted:  '#6B7280',
 }
 
-const TARIF_COMMUNIQUER = parseFloat(process.env.NEXT_PUBLIC_TARIF_COMMUNIQUER || '19.90')
-const TARIF_VENDRE      = parseFloat(process.env.NEXT_PUBLIC_TARIF_VENDRE      || '49.90')
+// ✅ 17/12 : UNE SEULE SOURCE DE PRIX. Cette page avait sa propre copie
+// (49,90 € en dur) : le passage à 39 € l'aurait laissée en arrière.
+const TARIF_COMMUNIQUER = getPrixPlan('communiquer').mensuel
+const TARIF_VENDRE      = getPrixPlan('vendre').mensuel
 
-// Offre de lancement : l'essai se termine au plus tard entre le 8 janvier 2027
-// et 30 jours après l'inscription (voir lib/lancement.js). Le bandeau ci-dessous
+// Offre de lancement (17/12) : gratuit jusqu'au 28 février pour les inscrits
+// jusqu'au 31 janvier, au moins 100 jours sous les CGU d'octobre, puis 30 jours
+// depuis la validation (voir lib/lancement.js). Le bandeau ci-dessous
 // n'annonce donc AUCUNE date de son cru : il lit `subscription_trial_end`, le
 // miroir de ce que Stripe prélèvera. Un texte qui devine sa date finit toujours
 // par contredire la facture.

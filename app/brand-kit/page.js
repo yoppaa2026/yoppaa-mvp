@@ -18,7 +18,7 @@
 
 import { useState, useEffect } from 'react'
 import { Check, AlertTriangle, X } from 'lucide-react'
-import { ESSAI_JOURS_MINIMUM } from '@/lib/lancement'
+import { ESSAI_JOURS_MINIMUM, estRegimeLancement, libelleDernierJourGratuit } from '@/lib/lancement'
 
 const T = {
   ink:    '#1A0840',
@@ -635,12 +635,14 @@ export default function BrandKit() {
       // ⚠️ Et JAMAIS « 100 % te revient » : la formule vraie est qu'il n'y a
       // aucune commission, l'abonnement étant notre seul revenu. Les frais
       // bancaires, eux, restent ceux de la banque.
-      title: `Post FB · ${ESSAI_JOURS_MINIMUM} jours offerts`,
+      // ✅ 17/12 : l'offre du moment, comme la landing (« tout est offert
+      // jusqu'au 28 février » jusqu'au 31 janvier, puis les 30 jours de Vendre).
+      title: estRegimeLancement() ? `Post FB · offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}` : `Post FB · ${ESSAI_JOURS_MINIMUM} jours offerts`,
       dims: { w: 1080, h: 1080 },
-      filename: `yoppaa-post-fb-${ESSAI_JOURS_MINIMUM}-jours-offerts-1080`,
-      sub: 'offre permanente · appel aux commerçants',
+      filename: estRegimeLancement() ? 'yoppaa-post-fb-offert-28-fevrier-1080' : `yoppaa-post-fb-${ESSAI_JOURS_MINIMUM}-jours-offerts-1080`,
+      sub: estRegimeLancement() ? 'offre de lancement · appel aux commerçants' : 'offre permanente · appel aux commerçants',
       options: {
-        titre: `${ESSAI_JOURS_MINIMUM} jours offerts, dès ton inscription.`,
+        titre: estRegimeLancement() ? `Tout est offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}.` : `${ESSAI_JOURS_MINIMUM} jours offerts sur Vendre.`,
         // ⚠️ « Yoppaa ne prend » ET PAS « aucune commission » tout court : sans
         // sujet, la phrase se lit « aucun frais du tout », et c'est FAUX, les
         // frais bancaires restent ceux de la banque. Le banc l'a attrapée.

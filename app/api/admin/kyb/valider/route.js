@@ -94,8 +94,9 @@ export async function POST(request) {
 
     // 3) Offre de lancement : si le commercant est sur un plan payant
     //    (communiquer ou vendre) ET qu'il n'a pas deja une subscription Stripe,
-    //    on la cree maintenant avec trial_end = finEssai(created_at), soit
-    //    100 jours apres l'inscription (lib/lancement.js, 14/10).
+    //    on la cree maintenant. Fin d'essai (17/12) : le plus tard de la
+    //    validation + 30 jours, du 1er mars pour le régime de lancement, et
+    //    des 100 jours des CGU d'octobre (`trialEndCommercant`, lib/lancement.js).
     //    Non bloquant : on log et on continue meme si Stripe rate (Alex
     //    peut reessayer manuellement depuis le dashboard).
     let stripeResult = { ok: false, reason: 'skip (plan gratuit)' }

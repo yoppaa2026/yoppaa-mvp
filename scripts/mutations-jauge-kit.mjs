@@ -151,8 +151,10 @@ const MUTATIONS = [
   // reviennent pas : un papier plastifié ne se corrige plus.
   { nom: '🔴 la carte de visite repromet le 8 janvier',
     banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',
-    de: "{ESSAI_JOURS_MINIMUM} jours offerts, dès l&rsquo;inscription</p>",
-    vers: "Gratuit jusqu&rsquo;au 8 janvier 2027</p>" },
+    // ⚠️ ANCRE REPOINTÉE LE 17/12 : la carte dit l'offre du moment, lue dans
+    // la règle ; la mutation y remet une date écrite à la main.
+    de: "<>Tout offert jusqu&rsquo;au {DERNIER_JOUR()}</>",
+    vers: "<>Tout offert jusqu&rsquo;au 8 janvier 2027</>" },
   { nom: '🔴 « la place de marché » revient dans le descripteur',
     banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',
     // ⚠️ ANCRE RECALÉE LE 14/10 (version tunnel) : la ligne des métiers.

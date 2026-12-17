@@ -159,8 +159,9 @@ verifier('🔴 la démo est hors de l’activité, et comptée à part',
 verifier('la démo reste listée, marquée, dans le tableau des commerces',
   p.commerces.lignes.some(l => l.id === 'demo' && l.demo === true) && p.commerces.total === 5 && p.commerces.demo === 1)
 
-// Revenu : Communiquer 19,90 + Vendre 49,90. Ni Exister, ni le suspendu, ni la démo.
-verifier('revenu attendu : formules payantes, hors suspendu et démo', p.revenu.revenuAttenduHtva === 69.8, String(p.revenu.revenuAttenduHtva))
+// Revenu : Communiquer 19,90 + Vendre 39 (REPOINTÉE LE 17/12, Vendre passe de
+// 49,90 à 39 € HTVA). Ni Exister, ni le suspendu, ni la démo.
+verifier('revenu attendu : formules payantes, hors suspendu et démo', p.revenu.revenuAttenduHtva === 58.9, String(p.revenu.revenuAttenduHtva))
 verifier('les payants sans abonnement Stripe sont nommés',
   p.revenu.sansAbonnement.length === 1 && p.revenu.sansAbonnement[0].nom === 'La Boutique')
 verifier('les essais en cours sont nommés', p.revenu.enEssai.length === 1 && p.revenu.enEssai[0].essai === 'vendre')

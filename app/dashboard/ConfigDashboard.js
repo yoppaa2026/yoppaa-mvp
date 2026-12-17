@@ -37,6 +37,10 @@ import { normaliserCodeBon, libelleBon, BON_MONTANT_MIN, BON_MONTANT_MAX } from 
 // format vivaient d'ailleurs ici même, justes toutes les deux, pendant que
 // vingt-cinq autres montants formataient à la main. Une seule source.
 import { euros, eurosNus } from '@/lib/montants'
+import {
+  NOM_OFFRE, SEUIL_GRATUIT_MOIS, PRIX_MOIS_AU_DELA_HTVA, INCLUS,
+  avantDebutCompte, prixAuDela,
+} from '@/lib/offre'
 import { estRemiseSurProduit, libelleCibleDeal, dealActifCeJour, TYPE_REMISE, TOUT_PRODUITS, TOUT_PRESTATIONS } from '@/lib/deals'
 import { refusRecurrence, libelleRecurrence, estRecurrente } from '@/lib/recurrence-promo'
 import { finDuDeal, dealTermine, fenetreDuDeal, momentDuDeal } from '@/lib/promos-visibles'
@@ -46,7 +50,7 @@ import { TYPE_PANIER, accrocheOffrePanier } from '@/lib/offre-panier'
 // dates, comme avant.
 const RECURRENCE_VIDE = { recurrence: '', jours_semaine: [], rang_mois: '1', jour_semaine_mois: '6', intervalle_jours: '7', sans_fin: false }
 import { PACKS_SMS } from '@/lib/packs-sms'
-import { avantLancement, libelleLancement, degustationEnCours, libelleDernierJourGratuit, dernierJourGratuit, dernierJourAvant, estRegimeLancement, libelleDate } from '@/lib/lancement'
+import { avantLancement, libelleLancement, degustationEnCours, libelleDernierJourGratuit, dernierJourGratuit, libelleDate } from '@/lib/lancement'
 import { formaterBCECompact } from '@/lib/kyb'
 import { HORIZONS_BOUTIQUE, horizonBoutique } from '@/lib/ouverture'
 import {
@@ -19821,8 +19825,7 @@ function BlocAcces({ commercant, toast }) {
   )
 }
 
-function TabMonCompte({ commercant, toast, onSaved = null, illisible = false, onRevenir = null }) {
-  const [portail, setPortail] = useState(false)
+function TabMonCompte({ commercant, toast, onSaved = null, illisible = false }) {
 
   // 🔴 SANS DOSSIER, CET ÉCRAN AFFIRMAIT « EXISTER, GRATUIT À VIE » (22/09).
   // Toutes ses valeurs sont des replis : `commercant?.plan || 'exister'`,
@@ -19834,280 +19837,72 @@ function TabMonCompte({ commercant, toast, onSaved = null, illisible = false, on
   // ⚠️ DEUX CAS, DEUX MESSAGES. « Pas encore chargé » se répare tout seul ;
   // « illisible » demande un geste. Les confondre ferait attendre pour rien
   // devant une panne, ou crier à la panne devant un chargement.
-  if (!commercant) return <DossierAbsent illisible={illisible} quoi="ta formule et tes paiements" />
+  if (!commercant) return <DossierAbsent illisible={illisible} quoi="ton offre et tes paiements" />
 
-  const plan = commercant?.plan || 'exister'
+  // ✅ OFFRE UNIQUE (Alex, 17/12) : plus de formule, plus d'essai, plus de
+  // dégustation. Cet écran dit trois faits : ce qu'il a (tout), ce que ça coûte
+  // (rien sous le seuil, un prix pour le mois au-delà), et ce qui arrive à son
+  // ancien abonnement d'essai s'il en a un (clôturé sans frais avant le
+  // 20 février, étape 2 du plan).
+  // 🔴 LE RAPPEL « PENSE À TON MOYEN DE PAIEMENT » A DISPARU. Il s'allumait
+  // 30 jours avant la fin d'essai Stripe (le 1er mars), donc dès le 30 janvier,
+  // et annonçait un prélèvement de Vendre puis un retour en Exister : deux
+  // choses qui n'existent plus.
   const exempt = commercant?.billing_exempt === true
   const statut = commercant?.subscription_status || null
-  const enEssai = statut === 'trialing'
-  const enRetard = statut === 'past_due'
-  const abonne = ['active', 'trialing', 'past_due'].includes(statut || '')
-  const prix = getPrixPlan(plan)
-  const ttc = prixTTC(prix?.mensuel)
-
-  // ⚠️ LA DATE VIENT DE STRIPE, JAMAIS D'UN CALCUL LOCAL. `subscription_trial_end`
-  // est le miroir de ce que Stripe prélèvera : un texte qui devine sa date finit
-  // toujours par contredire la facture. C'est la leçon de l'offre de lancement.
-  // 🔴 ET C'EST LE DERNIER JOUR OFFERT, PAS L'INSTANT DE LA FACTURE (Alex,
-  // 17/10 : « 8 janvier » et « 9 janvier inclus » dans la même carte). Stripe
-  // renvoie l'instant où il facturera ; l'écrire suivi de « inclus » donnait
-  // une journée de trop. Même règle que la dégustation juste en dessous.
-  const finEssai = dateLongue(dernierJourAvant(commercant?.subscription_trial_end))
-  const prochain = dateLongue(commercant?.subscription_current_period_end)
-
-  // 🔴 LA DÉGUSTATION N'EXISTAIT PAS DANS CET ÉCRAN (Alex, 22/09 : « normal
-  // qu'il n'y ait pas de mention de période d'essai ? »). Il ne lisait que le
-  // MIROIR STRIPE (`subscription_status`), et la dégustation de lancement ne
-  // passe pas par Stripe du tout : elle vit dans `essai_plan` et dans la date
-  // d'inscription. Le bandeau violet en haut de l'écran l'annonçait, l'onglet
-  // juste en dessous n'en savait rien, et les deux moitiés du produit ne
-  // parlaient pas de la même chose.
-  //
-  // ⚠️ LA DATE EST CELLE DE CE COMMERÇANT, pas la date affichée partout.
-  // `finEssai` rend le MAX entre son inscription + 30 jours et le 9 janvier :
-  // qui s'inscrit en décembre a donc plus que les autres. Le bandeau annonce
-  // une constante à tout le monde ; ici, on dit sa date à lui.
-  const degustation = planEnEssai(commercant)
-  // 🔴 LE DERNIER JOUR OFFERT, PAS L'INSTANT DE FACTURATION. Première
-  // version : `finDegustation(created_at)`, affiché suivi de « inclus ». Or
-  // cette date EST celle de la première facture : l'écrire « offert jusqu'au
-  // 9 janvier inclus » promettait une journée de plus que la règle. Alex l'a
-  // vu en une phrase, le jour même (« l'essai jusqu'au 8 janvier inclus »),
-  // et `lib/lancement.js` l'écrivait déjà pour la date commune : « une
-  // journée fausse sur une promesse de gratuité, c'est une réclamation ».
-  const finDeg = dateLongue(dernierJourGratuit(commercant?.created_at))
-
-  // 🔴 ET LE CAS QU'ALEX A VU CHEZ UN COMMERÇANT RÉEL : une formule payante
-  // OUVERTE DEPUIS L'ADMINISTRATION. La modale d'admin le dit elle-même,
-  // « ce changement n'ouvre que les fonctions, aucun abonnement n'est créé
-  // chez Stripe ». Côté commerçant, l'écran annonçait donc « 49,90 € HTVA par
-  // mois » ET « tu n'as pas encore d'abonnement payant », dans la même carte.
-  // Les deux phrases sont vraies séparément et se contredisent ensemble : on
-  // lui annonce un prélèvement mensuel et on lui dit qu'il n'en a pas.
-  const ouvertSansFacture = !exempt && !abonne && plan !== 'exister' && !degustation
-
-  // 🔴 LE RAPPEL DE LA CARTE, UN MOIS AVANT (todo du 10/09). Sans carte à la fin
-  // de l'essai, Stripe échoue, le cron relance, et à J+7 le commerçant bascule
-  // en Exister « sans comprendre ». Les emails existent, mais un email peut
-  // rebondir, partir en indésirable, ou être lu par quelqu'un d'autre. Le
-  // tableau de bord, lui, il l'ouvre tous les jours.
-  const joursAvantFin = joursJusqua(commercant?.subscription_trial_end)
-  const rappelCarte = enEssai && joursAvantFin !== null && joursAvantFin <= 30
-
-  async function ouvrirPortail() {
-    setPortail(true)
-    // ⚠️ `postPro` REND LA `Response`, IL NE LÈVE PAS SUR UN CODE HTTP. Un 409
-    // « aucun abonnement lié » ne déclencherait aucun `catch` : on lit le corps.
-    // ⚠️ ON DIT D'OÙ L'ON PART, PAS OÙ REVENIR. La route tient la liste des
-    // écrans et construit l'adresse elle-même : lui envoyer une URL ouvrirait
-    // une redirection vers n'importe quel site, au retour de Stripe.
-    const res = await postPro('/api/stripe/billing/portal', { commercantId: commercant.id, retour: 'compte' })
-    if (typeof res?.json !== 'function') {
-      toast(res?.sansSession ? 'Ta session a expiré, reconnecte-toi.' : 'Connexion perdue, réessaie.', 'error')
-      setPortail(false); return
-    }
-    let corps = null
-    try { corps = await res.json() } catch (e) { /* le code suffira */ }
-    if (!res.ok || !corps?.url) {
-      toast(corps?.error || `Le portail n'a pas pu s'ouvrir (erreur ${res.status}).`, 'error')
-      setPortail(false); return
-    }
-    window.location.href = corps.url
-  }
+  const ancienAbonnement = !exempt && ['active', 'trialing', 'past_due'].includes(statut || '')
+  const prixTtcAuDela = prixTTC(PRIX_MOIS_AU_DELA_HTVA)
+  const cadeau = avantDebutCompte()
 
   return (
     <div>
       <div style={s.card}>
-        <h2 style={s.h2}>Ta formule</h2>
+        <h2 style={s.h2}>Ton offre</h2>
 
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          <span style={{ fontSize: 26, fontWeight: 900, color: T.ink, letterSpacing: '-0.5px' }}>{getPlanLabel(plan)}</span>
+          <span style={{ fontSize: 26, fontWeight: 900, color: T.ink, letterSpacing: '-0.5px' }}>{NOM_OFFRE}</span>
           {exempt && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Partenariat</span>}
-          {/* 🔴 UNE SEULE PASTILLE (Alex, 17/10 : « supprimer dégustation en
-              cours, je ne sais pas à quoi il sert à côté d'essai en cours »).
-              Deux mécaniques derrière (l'essai Stripe de sa formule, l'essai
-              de la formule au-dessus), un seul fait pour lui : il est en
-              essai. Les lignes en dessous disent lequel et jusqu'à quand. */}
-          {!exempt && (enEssai || degustation) && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Essai en cours</span>}
-          {ouvertSansFacture && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Ouvert par Yoppaa</span>}
-          {!exempt && statut === 'active' && <span style={{ ...s.tag, background: '#ECFDF5', color: '#065F46' }}>Actif</span>}
-          {!exempt && enRetard && <span style={{ ...s.tag, background: '#FEF2F2', color: '#B91C1C' }}>Paiement en attente</span>}
+          {!exempt && cadeau && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Tout offert</span>}
         </div>
 
         {exempt ? (
           <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: 0 }}>
-            Tu as un accès gratuit au titre du partenariat de lancement. Rien ne t&rsquo;est facturé.
-            Quand tu voudras passer à une formule payante, écris-nous à{' '}
+            Tu as un accès gratuit au titre du partenariat de lancement : tout est inclus, et rien ne
+            t&rsquo;est facturé, quel que soit ton nombre de commandes. Une question ? Écris-nous à{' '}
             <a href="mailto:hello@yoppaa.app" style={{ color: T.main, fontWeight: 700, textDecoration: 'none' }}>hello@yoppaa.app</a>.
           </p>
         ) : (
           <>
-            {/* ⚠️ LE MONTANT TTC EST CELUI QU'IL VERRA SUR SON RELEVÉ. « HTVA »
-                est du vocabulaire de comptable ; le chiffre est celui de tout
-                le monde, et c'est lui qu'on compare à une ligne de banque. */}
-            {/* ⚠️ « CE QUE ÇA COÛTE » N'EST PAS « CE QUI EST PRÉLEVÉ ». Sans
-                abonnement chez Stripe, ce montant est un tarif, pas une
-                échéance : l'écrire au présent faisait croire à un prélèvement
-                en cours à quelqu'un qui n'a jamais donné de carte. */}
-            <Ligne quoi={ouvertSansFacture ? 'Le tarif de cette formule' : 'Ce que ça coûte'} fort valeur={
-              prix?.mensuel ? `${euros(prix.mensuel)} HTVA par mois, soit ${euros(ttc)} TVA comprise` : 'Gratuit à vie'
-            } />
-            {degustation && (
-              <Ligne quoi="Tu essaies" fort valeur={
-                finDeg ? `${getPlanLabel(degustation)}, offert jusqu’au ${finDeg} inclus` : `${getPlanLabel(degustation)}, offert`
-              } />
+            <Ligne quoi="Ce qui est inclus" fort valeur={`Tout : ${INCLUS.join(', ')}`} />
+            {cadeau && (
+              <Ligne quoi="Jusqu’au" fort valeur={`${libelleDernierJourGratuit()} inclus, tout est offert, sans limite`} />
             )}
-            {finEssai && <Ligne quoi="Offert jusqu’au" valeur={`${finEssai} inclus`} fort />}
-            {!enEssai && prochain && <Ligne quoi="Prochain prélèvement" valeur={prochain} />}
-            <Ligne quoi="Engagement" valeur="Aucun, tu résilies quand tu veux" />
+            <Ligne quoi={cadeau ? 'Ensuite, chaque mois' : 'Chaque mois'} fort valeur={
+              `Gratuit jusqu’à ${SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations. Au-delà, ${prixAuDela()} pour le mois, soit ${euros(prixTtcAuDela)} TVA comprise`
+            } />
+            <Ligne quoi="Ce qui compte" valeur="Tout : les clients venus de l’app et ce que tu encodes toi-même" />
+            <Ligne quoi="Engagement" valeur="Aucun, et aucune carte de paiement demandée" />
           </>
         )}
       </div>
 
-      {/* 🔴 LE RAPPEL QUI ÉVITE LA BASCULE SUBIE. Il dit la date, le montant, et
-          le geste, parce qu'un rappel sans geste ne fait qu'inquiéter. */}
-      {/* 🔴 CE BLOC RÉPOND À LA QUESTION D'ALEX. Le bandeau du haut annonce la
-          dégustation ; ici on dit ce qu'elle engage, c'est-à-dire ce qui se
-          passe APRÈS, qui est la seule chose qu'un commerçant veuille savoir
-          quand il lit son compte. */}
-      {degustation && (
+      {ancienAbonnement && (
         <div style={{ ...s.card, background: '#F8F6FF', border: `1px solid ${T.pale}` }}>
-          {/* « Dégustation » est notre mot de travail, pas le sien (17/10). */}
-          <h2 style={{ ...s.h2, marginBottom: 8 }}>Ton essai de {getPlanLabel(degustation)}</h2>
-          <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
-            Tu as toutes les fonctions de {getPlanLabel(degustation)}
-            {finDeg ? <> jusqu’au <strong style={{ color: T.ink }}>{finDeg}</strong> inclus</> : null}, sans rien payer
-            et sans carte. Ensuite, ta formule reste <strong style={{ color: T.ink }}>{getPlanLabel(plan)}</strong> :
-            tu gardes ta fiche et tes clients, tu perds les fonctions de {getPlanLabel(degustation)}.
-            Rien ne se déclenche dans ton dos.
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <a href="/dashboard/abonnement" style={{ ...s.btn, ...s.btnPrimary, textDecoration: 'none' }}>
-              Garder {getPlanLabel(degustation)}
-            </a>
-            {/* ✅ ALEX, 17/10 : revenir à sa formule d'origine, sans attendre
-                la fin de l'essai. */}
-            {onRevenir && (
-              <button type="button" onClick={onRevenir} style={{ ...s.btn, ...s.btnGhost }}>
-                Revenir à {getPlanLabel(formuleDOrigine(commercant))}
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 🔴 ET LE CAS DU COMMERÇANT OUVERT DEPUIS L'ADMINISTRATION. Il lisait
-          un tarif mensuel et « tu n'as pas d'abonnement » sans savoir lequel
-          des deux le concernait. On lui dit les deux faits dans le bon ordre :
-          ce qu'il a, et ce qu'on ne lui prend pas. */}
-      {ouvertSansFacture && (
-        <div style={{ ...s.card, background: '#F8F6FF', border: `1px solid ${T.pale}` }}>
-          <h2 style={{ ...s.h2, marginBottom: 8 }}>Ta formule t’a été ouverte par Yoppaa</h2>
+          <h2 style={{ ...s.h2, marginBottom: 8 }}>Ton ancien abonnement d’essai</h2>
           <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: 0 }}>
-            Tu as toutes les fonctions de <strong style={{ color: T.ink }}>{getPlanLabel(plan)}</strong>, et
-            <strong style={{ color: T.ink }}> rien ne t’est facturé aujourd’hui</strong> : aucun abonnement n’est
-            en cours et aucune carte ne t’est demandée.{' '}
-            {/* 🔴 LA DATE, DEMANDÉE PAR ALEX LE 22/09 : « Bistrologue et Arrosoir,
-                l'essai doit porter jusqu'au 8 janvier ». Sans elle, la phrase
-                était vraie et rassurait sur AUJOURD'HUI seulement : « rien ne
-                t'est facturé » se lit comme « pas encore », et c'est la
-                question qu'un commerçant se pose le soir.
-
-                ⚠️ « AU MOINS », ET CE MOT EST PESÉ. Ces fiches n'ont AUCUN
-                abonnement chez Stripe : rien n'est programmé le 9 janvier non
-                plus. Écrire « offert jusqu'au 8 janvier » tout court
-                annoncerait une facture le lendemain, qui n'existe pas.
-
-                ⚠️ ET LA DATE VIENT DU MODULE, jamais d'un texte. Quatre listes
-                de forfaits ont déjà divergé dans ce dépôt ; une date d'essai
-                recopiée à la main serait la même erreur. Hors régime de
-                lancement, la phrase disparaît d'elle-même. */}
-            {estRegimeLancement() && (
-              <>C’est offert <strong style={{ color: T.ink }}>au moins jusqu’au {libelleDernierJourGratuit()} inclus</strong>,
-              comme pour tous ceux qui nous rejoignent au lancement.{' '}</>
-            )}
-            Le jour où ça changera, on te préviendra avant,
-            et c’est toi qui décideras. Une question ? Écris-nous à{' '}
-            <a href="mailto:hello@yoppaa.app" style={{ color: T.main, fontWeight: 700, textDecoration: 'none' }}>hello@yoppaa.app</a>.
+            Il sera <strong style={{ color: T.ink }}>clôturé sans aucun frais</strong> avant la fin de ton essai :
+            rien ne sera prélevé. Tu n&rsquo;as rien à faire, et tu gardes tout.
           </p>
-        </div>
-      )}
-
-      {rappelCarte && (
-        <div style={{ ...s.card, background: '#FFFBEB', border: '1px solid #FDE68A' }}>
-          <h2 style={{ ...s.h2, color: '#92400E', marginBottom: 8 }}>Pense à ton moyen de paiement</h2>
-          <p style={{ fontSize: 13, color: '#78350F', lineHeight: 1.6, margin: '0 0 14px' }}>
-            Ton essai est offert jusqu&rsquo;au <strong>{finEssai}</strong> inclus. Sans moyen de paiement enregistré d&rsquo;ici là,
-            le premier prélèvement de {euros(ttc)} échouera et tu repasseras en Exister : tu garderais ta fiche,
-            mais tu perdrais les fonctions de {getPlanLabel(plan)}.
-          </p>
-          <button onClick={ouvrirPortail} disabled={portail} style={{ ...s.btn, ...s.btnPrimary, opacity: portail ? 0.6 : 1 }}>
-            {portail ? 'Ouverture…' : 'Enregistrer ma carte'}
-          </button>
-        </div>
-      )}
-
-      {/* 🔴 JAMAIS CHEZ UN EXEMPTÉ (22/09). Le BADGE se taisait déjà pour eux
-          (`!exempt && enRetard`), pas ce bandeau : une fiche en partenariat
-          dont Stripe passe en `past_due` affichait donc « Un paiement n'est
-          pas passé », en rouge, à quelqu'un à qui on ne demande rien. Deux
-          conditions pour un même état, dont une oubliée : c'est le défaut de
-          la règle qui vit à deux endroits.
-
-          ⚠️ ET LE CAS N'EST PAS THÉORIQUE : `cron/billing-relances` ignore les
-          exemptés, mais STRIPE ne sait rien de `billing_exempt`. Un abonnement
-          d'essai laissé ouvert sur une fiche exemptée bascule en `past_due`
-          tout seul, et le bandeau apparaît sans que personne ne l'ait voulu. */}
-      {!exempt && enRetard && (
-        <div style={{ ...s.card, background: '#FEF2F2', border: '1px solid #FCA5A5' }}>
-          <h2 style={{ ...s.h2, color: '#B91C1C', marginBottom: 8 }}>Un paiement n’est pas passé</h2>
-          <p style={{ fontSize: 13, color: '#7F1D1D', lineHeight: 1.6, margin: '0 0 14px' }}>
-            Ta fiche et tes clients ne bougent pas. Mets ton moyen de paiement à jour pour garder
-            les fonctions de {getPlanLabel(plan)}.
-          </p>
-          <button onClick={ouvrirPortail} disabled={portail} style={{ ...s.btn, ...s.btnPrimary, opacity: portail ? 0.6 : 1 }}>
-            {portail ? 'Ouverture…' : 'Mettre à jour mon paiement'}
-          </button>
         </div>
       )}
 
       <div style={s.card}>
         <h2 style={s.h2}>Tes paiements et tes factures</h2>
-        {abonne && !exempt ? (
-          <>
-            <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
-              Ta carte, tes factures, ton changement de formule et ta résiliation se gèrent dans
-              l&rsquo;espace sécurisé de Stripe, notre prestataire de paiement.
-            </p>
-            {/* 🔴 LE BOUTON NE DISAIT PAS LE MOT QU'ON CHERCHE (Alex, 22/09 :
-                « où est-ce qu'il met ses données bancaires pour le paiement de
-                son abonnement ? »). Le paragraphe juste au-dessus parle de sa
-                carte, le bouton s'appelait « Gérer mon abonnement », et le mot
-                « carte » n'apparaissait nulle part tant qu'il n'était pas à
-                trente jours de sa première facture.
-                ⚠️ ET LA PAGE /dashboard/abonnement GARDE LE SIEN : là-bas le
-                bloc parle de la formule, et le portail sert aussi à en
-                changer. Chaque bouton dit le geste de SON bloc. */}
-            <button onClick={ouvrirPortail} disabled={portail} style={{ ...s.btn, ...s.btnPrimary, opacity: portail ? 0.6 : 1 }}>
-              {portail ? 'Ouverture…' : 'Gérer ma carte et mes factures'}
-            </button>
-          </>
-        ) : (
-          <>
-            <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: '0 0 14px' }}>
-              {exempt
-                ? 'Aucune facture tant que ton partenariat court.'
-                : ouvertSansFacture
-                  ? 'Aucune facture ni moyen de paiement à gérer : ta formule t’a été ouverte par Yoppaa, elle ne passe pas par un abonnement.'
-                  : 'Tu n’as pas encore d’abonnement payant, donc aucune facture ni moyen de paiement à gérer. Quand tu prendras une formule, aucune carte ne te sera demandée tant que ton essai court : on te préviendra un mois avant la première facture, et tu l’enregistreras depuis cet écran.'}
-            </p>
-            {!exempt && (
-              <a href="/dashboard/abonnement" style={{ ...s.btn, ...s.btnPrimary, textDecoration: 'none' }}>
-                Voir les formules
-              </a>
-            )}
-          </>
-        )}
+        <p style={{ fontSize: 13, color: T.muted, lineHeight: 1.6, margin: 0 }}>
+          {exempt
+            ? 'Aucune facture tant que ton partenariat court.'
+            : `Aucune facture pour l’instant. Si un mois dépasse ${SEUIL_GRATUIT_MOIS}, sa facture t’arrive par email au début du mois suivant, et tu la retrouveras ici.`}
+        </p>
       </div>
 
       {/* 🔴 LA FACTURATION VIT ICI DEPUIS LE 22/09, et l'ordre se lit : ce que
@@ -20662,7 +20457,7 @@ export default function ConfigDashboard({ commercantId, tabInitial = 'menu', onO
       {/* ⚠️ AUCUNE CONDITION DE FORFAIT ICI, contrairement aux onglets
           au-dessus. Celui qui est en Exister doit pouvoir lire qu'il ne paie
           rien, et celui dont l'essai se termine doit pouvoir lire la date. */}
-      {tab === 'compte' && <TabMonCompte commercant={commercant} toast={showToast} onSaved={rechargerCommercant} illisible={commercantIllisible} onRevenir={revenirASaFormule} />}
+      {tab === 'compte' && <TabMonCompte commercant={commercant} toast={showToast} onSaved={rechargerCommercant} illisible={commercantIllisible} />}
       {tab === 'avis'     && <TabAvis     commercantId={commercantId} toast={showToast} />}
       {tab === 'signaux' && <TabSignaux commercantId={commercantId} toast={showToast} signalementsEnAttente={signalementsEnAttente} />}
 

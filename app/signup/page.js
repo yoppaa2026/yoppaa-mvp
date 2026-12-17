@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { marquerDeconnexionVoulue } from '@/lib/session-permanente'
 import ChampAdresseOfficielle from '@/app/components/ChampAdresseOfficielle'
 import { useRouter } from 'next/navigation'
-import { PLAN_LABEL, plansDispoPourCategorie, getPrixPlan, TVA_ABONNEMENT_POURCENT } from '@/lib/plans'
+import { TVA_ABONNEMENT_POURCENT } from '@/lib/plans'
 import { scoreOnboarding } from '@/lib/score-onboarding'
 import { ETAPES_INSCRIPTION, DERNIERE_ETAPE, etapeReprise } from '@/lib/etapes-inscription'
 import { CGU_COMMERCANT_VERSION, LIEN_CGU_COMMERCANT } from '@/lib/cgu'
@@ -35,11 +35,15 @@ import SelecteurTypes from '@/app/components/SelecteurTypes'
 import { estFoodTruck } from '@/lib/types-commerce'
 import { euros } from '@/lib/montants'
 import {
-  avantLancement, estRegimeLancement,
-  libelleDernierJourGratuit, ESSAI_JOURS_MINIMUM,
+  avantLancement,
+  libelleDernierJourGratuit,
   // L'ouverture à confirmer (30/09) : datée ou « très bientôt ».
   quandOuverture,
 } from '@/lib/lancement'
+import {
+  NOM_OFFRE, SEUIL_GRATUIT_MOIS, avantDebutCompte, phraseRegle, phraseCadeau,
+  PHRASE_CE_QUI_COMPTE, INCLUS,
+} from '@/lib/offre'
 
 // ─── SKIP-LOGIC (esprit ODOO : adaptive selon plan + categorie) ────────────────
 // La structure 5 etapes reste constante, mais le CONTENU et les contraintes
@@ -107,6 +111,12 @@ async function creerCommercantEtOnboarding(userId, email, categorie, plan) {
     plan_actif_depuis: new Date().toISOString(),
     statut: 'en_cours_onboarding',
     statut_publication: 'brouillon',
+    // ✅ Alex, 17/12, au tableau (offre unique) : un nouvel inscrit démarre
+    // avec la commande en ligne ÉTEINTE. Tout est inclus, mais rien ne
+    // s'allume sans lui : sa page part vite (aucun moyen de paiement exigé
+    // tant qu'il ne vend pas, `paiementRequis`), et il allume la vente
+    // depuis son tableau de bord quand il est prêt.
+    commande_actif: false,
   }).select().single()
   if (cErr) return { error: `Création commerçant : ${cErr.message}` }
 
@@ -377,7 +387,11 @@ function Etape1Compte({ session, commercant, onCompte }) {
   const [email, setEmail] = useState(session?.user?.email || '')
   const [password, setPassword] = useState('')
   const [categorie, setCategorie] = useState(commercant?.categorie || 'alimentaire')
-  const [plan, setPlan] = useState(commercant?.plan || 'exister')
+  // ✅ OFFRE UNIQUE (Alex, 17/12) : plus de formule à choisir. La colonne
+  // `plan` reste écrite à 'exister' pour tout nouvel inscrit : elle n'ouvre
+  // plus rien (`planEffectif` rend « tout » à tous) et ne déclenche aucun
+  // abonnement à la validation.
+  const plan = 'exister'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   // ⚠️ UNE RÉUSSITE PASSAIT PAR LE CANAL DES ERREURS. « Compte créé ! » sortait
@@ -389,16 +403,6 @@ function Etape1Compte({ session, commercant, onCompte }) {
   const turnstileRef = useRef(null)
 
   const dejaConnecte = !!session
-  const plansDispos = plansDispoPourCategorie(categorie)
-
-  // Si la catégorie change et que le plan choisi n'est plus dispo, on redescend
-  // automatiquement sur le plan le plus haut dispo (Vendre pour toutes catégories).
-  useEffect(() => {
-    if (!plansDispos.includes(plan)) {
-      setPlan(plansDispos[plansDispos.length - 1])
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categorie])
 
   async function creerCompte() {
     setError('')
@@ -508,12 +512,14 @@ function Etape1Compte({ session, commercant, onCompte }) {
     // en Exister à l'arrivée, sans qu'aucun message ne soit passé.
     // Un `await` sans lecture de l'erreur n'est pas une écriture, c'est un
     // espoir.
+    // ✅ Offre unique (17/12) : seule la catégorie s'écrit encore ici. Le
+    // forfait d'un commerçant déjà inscrit ne bouge plus, il n'ouvre plus rien.
     const { error: errPlan } = await supabase.from('commercants')
-      .update({ categorie, plan, plan_actif_depuis: new Date().toISOString() })
+      .update({ categorie })
       .eq('id', commercant.id)
     setLoading(false)
-    if (errPlan) return setError(`Ta formule n'a pas pu être enregistrée : ${errPlan.message}`)
-    onCompte(session, { ...commercant, categorie, plan }, null)
+    if (errPlan) return setError(`Ton activité n'a pas pu être enregistrée : ${errPlan.message}`)
+    onCompte(session, { ...commercant, categorie }, null)
   }
 
   return (
@@ -522,7 +528,7 @@ function Etape1Compte({ session, commercant, onCompte }) {
         Bienvenue sur Yoppaa
       </h1>
       <p style={{ fontSize: '0.95rem', color: T.muted, margin: '0 0 16px' }}>
-        Crée ton compte et choisis ta formule. Le reste se remplit en quelques minutes, et tout se modifie ensuite depuis ton tableau de bord.
+        Crée ton compte et dis-nous ce que tu vends. Le reste se remplit en quelques minutes, et tout se modifie ensuite depuis ton tableau de bord.
       </p>
 
       {/* 🔴 CE QU'IL FAUT AVOIR SOUS LA MAIN, DIT AVANT DE COMMENCER (Alex,
@@ -558,22 +564,13 @@ function Etape1Compte({ session, commercant, onCompte }) {
         <span style={{ fontSize: 22, flexShrink: 0 }}>🟣</span>
         <div>
           <p style={{ fontWeight: 900, fontSize: 14, margin: 0, letterSpacing: '-0.3px' }}>
-            {estRegimeLancement() ? (
-              <>
-                La formule <span style={{ color: T.light }}>Exister</span> est gratuite à vie.
-                {' '}<span style={{ color: T.light }}>Communiquer</span> et <span style={{ color: T.light }}>Vendre</span> te sont
-                offertes <span style={{ color: T.light }}>jusqu’au {libelleDernierJourGratuit({ avecAnnee: false })}</span> inclus : commandes, rendez-vous, réservations, carte de fidélité.
-              </>
-            ) : (
-              <>
-                La formule <span style={{ color: T.light }}>Exister</span> est gratuite à vie.
-                {' '}Choisis <span style={{ color: T.light }}>Vendre</span> : tes
-                {' '}{ESSAI_JOURS_MINIMUM} premiers jours sont offerts, comptés depuis la validation de ton dossier.
-              </>
-            )}
+            {/* ✅ OFFRE UNIQUE (Alex, 17/12), dans les mots des posts du 21/12. */}
+            <span style={{ color: T.light }}>{NOM_OFFRE}</span> : tout est inclus, pour tous.
+            {' '}Gratuit jusqu’à <span style={{ color: T.light }}>{SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois</span>.
+            {avantDebutCompte() && <> Et jusqu’au <span style={{ color: T.light }}>{libelleDernierJourGratuit({ avecAnnee: false })}</span>, tout est offert, sans limite.</>}
           </p>
           <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', margin: '3px 0 0', lineHeight: 1.4 }}>
-            Sans carte de paiement, sans engagement, résiliable à tout moment.
+            Sans carte de paiement, sans engagement, zéro commission Yoppaa sur tes ventes.
             {avantLancement() && ` L'app s'ouvre officiellement au public ${quandOuverture()} : ta page sera prête ce jour-là.`}
           </p>
         </div>
@@ -605,7 +602,7 @@ function Etape1Compte({ session, commercant, onCompte }) {
           Une boutique de vêtements qui veut prendre des commandes et livrer choisit <strong>Détail</strong>,
           pas Alimentaire.
           <span style={{ display: 'block', marginTop: 6 }}>
-            Ta catégorie décide des fonctions qui existeront chez toi, quelle que soit ta formule.
+            Ta catégorie décide des fonctions qui existeront chez toi : un coiffeur prend des rendez-vous, une boulangerie des commandes.
             Tu ne pourras pas la changer toi-même ensuite : en cas de doute, écris-nous à{' '}
             <a href="mailto:hello@yoppaa.app" style={{ color: T.main, fontWeight: 700, textDecoration: 'none' }}>hello@yoppaa.app</a>.
           </span>
@@ -645,42 +642,26 @@ function Etape1Compte({ session, commercant, onCompte }) {
         </div>
       </Card>
 
-      <Card titre="Choisis ta formule">
-        {/* 🔴 IL RÉPOND À UNE PEUR, PAS À UNE QUESTION. Trois commerçants réels
-            ont pris Exister en croyant se protéger d'un prélèvement, alors
-            qu'ils voulaient vendre. On ne répond pas à une peur par un
-            argumentaire : on donne le fait, AVANT les prix, et on nomme la
-            sortie.
-            ⚠️ ET LA DATE NE S'ÉCRIT PAS À LA MAIN. `libelleDernierJourGratuit`
-            et `estRegimeLancement` descendent de `lib/lancement.js` : un
-            8 janvier recopié ici finirait par contredire la facture, et le banc
-            du lancement refuse les dates en dur depuis le 20/08. */}
-        <EncartChoix titre="Prends la formule dont tu as besoin, pas la plus prudente">
-          {estRegimeLancement()
-            ? <>Jusqu’au {libelleDernierJourGratuit()} inclus, les trois formules sont gratuites et aucune carte ne t’est demandée.</>
-            : <>Avec Vendre, tes {ESSAI_JOURS_MINIMUM} premiers jours sont offerts, comptés depuis la validation de ton dossier, et aucune carte ne t’est demandée.</>}
-          <span style={{ display: 'block', marginTop: 6 }}>
-            À la fin de l’essai, tu décides : tu continues, ou tu repasses en Exister, qui reste gratuite,
-            et tu gardes ta fiche. Tu changes de formule quand tu veux depuis ton tableau de bord,
-            dans un sens comme dans l’autre.
-          </span>
+      <Card titre={`Ton offre : ${NOM_OFFRE}`}>
+        {/* ✅ OFFRE UNIQUE (Alex, 17/12). Plus de formule à choisir : le
+            commerçant lit ce qu'il a (tout), ce qui compte (tout), et ce que
+            ça coûte (rien sous le seuil). Les mots sont ceux des posts publiés
+            dès le 21/12, pour qu'il retrouve ici ce qu'il vient de lire.
+            ⚠️ LE SEUIL, LE PRIX ET LA DATE NE S'ÉCRIVENT PAS À LA MAIN : ils
+            descendent de `lib/offre.js` et de `lib/lancement.js`. */}
+        <EncartChoix titre="Tout est inclus, pour tous">
+          {INCLUS.join(', ').replace(/^./, c => c.toUpperCase())}.
+          <span style={{ display: 'block', marginTop: 6 }}>{phraseRegle()}</span>
+          {phraseCadeau() && (
+            <span style={{ display: 'block', marginTop: 6, fontWeight: 800, color: T.deep }}>🎁 {phraseCadeau()}</span>
+          )}
         </EncartChoix>
-        <div style={{ display: 'grid', gap: 12, marginTop: 4 }}>
-          {plansDispos.map(p => (
-            <CardPlan key={p} plan={p} categorie={categorie} actif={plan === p} onClick={() => setPlan(p)}/>
-          ))}
-        </div>
-        {/* 🔴 ELLE PARLAIT DE PAIEMENT PILE AU MOMENT DE L'HÉSITATION (21/09).
-            « La TVA sera ajoutée au moment du paiement » se lisait juste sous
-            les trois cartes, à l'instant précis où le commerçant se demande si
-            ça va lui coûter quelque chose. Le fait est vrai et doit rester,
-            mais il se DATE : la TVA arrive sur la première facture, donc après
-            l'essai. Et « selon ton statut et ton pays » était du bruit, Yoppaa
-            n'ouvre qu'en Belgique. Le taux vient de `lib/plans.js`, source
-            unique, jamais d'un 21 écrit à la main. */}
+        <p style={{ fontSize: 12.5, color: T.deep, margin: '4px 0 0', lineHeight: 1.55 }}>
+          {PHRASE_CE_QUI_COMPTE} Tu suis ton compte du mois depuis ton tableau de bord.
+        </p>
         <p style={{ fontSize: 11, color: T.muted, marginTop: 14, lineHeight: 1.5, textAlign: 'center' }}>
-          Tous les tarifs sont HTVA. La TVA belge de {TVA_ABONNEMENT_POURCENT} % s’ajoutera sur la première facture,
-          après l’essai.
+          Sans carte de paiement. Sans engagement. Zéro commission Yoppaa sur tes ventes : en ligne, seuls les frais de paiement (Bancontact, carte) s’appliquent.
+          {' '}Le prix d’un mois au-delà est HTVA, la TVA belge de {TVA_ABONNEMENT_POURCENT} % s’ajoute sur sa facture.
         </p>
         {/* 🔴 LE KIT EST UNE OPTION, PAS UN PALIER (Alex, 22/09). Il ne monte
             sur aucune des trois cartes, et ce n'est pas un oubli : l'y écrire
@@ -759,9 +740,8 @@ function Etape1Compte({ session, commercant, onCompte }) {
 // Petit composant pour afficher le badge "Inclus avec Exister/Communiquer/Vendre".
 function BadgePlan({ plan }) {
   const COLORS = {
-    exister:     { bg: '#ECFDF5', fg: '#065F46', label: 'Inclus avec Exister' },
-    communiquer: { bg: '#EDE0FF', fg: '#2D0F6B', label: 'Inclus avec Communiquer' },
-    vendre:      { bg: '#FEF3C7', fg: '#78350F', label: 'Inclus avec Vendre' },
+    // ✅ Offre unique (17/12) : les pastilles « Inclus avec <formule> » ont
+    // disparu, tout est inclus. Seule reste celle d'une fonction à venir.
     // ⚠️ CE QUI EST DÉCRIT ICI DOIT EXISTER DANS LE CODE, et ce badge est la
     // seule exception tolérée. Une fonction annoncée sans être marquée ainsi
     // est une promesse : le commerçant souscrit au palier payant en comptant
@@ -795,7 +775,7 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
     },
     {
       Icon: Heart, titre: 'Favori',
-      desc: 'Quand un Yopper te met en favori, il choisit de te suivre. Il reçoit tes actus, tes deals et tes notifications selon ton plan. Tu vois le nombre de favoris dans tes statistiques (jamais leur identité directe : tout passe par Yoppaa pour respecter le RGPD).',
+      desc: 'Quand un Yopper te met en favori, il choisit de te suivre. Il reçoit tes actus, tes deals et tes notifications. Tu vois le nombre de favoris dans tes statistiques (jamais leur identité directe : tout passe par Yoppaa pour respecter le RGPD).',
       plan: 'exister',
     },
     {
@@ -805,7 +785,7 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
     },
     {
       Icon: Sun, titre: 'Good Morning Yoppers',
-      desc: 'Push quotidien envoyé chaque matin à 7h30 aux Yoppers de ta zone. Exister : tu apparais automatiquement + tu peux y publier 1 actu basique. Communiquer / Vendre : tu fais remonter tes deals et actus enrichies. Public : la commune publie ses infos et alertes du jour. Deadline de publication : 23h la veille.',
+      desc: 'Push quotidien envoyé chaque matin à 7h30 aux Yoppers de ta zone. Ton commerce y apparaît, et tes deals et tes actus du jour y remontent. Deadline de publication : 23h la veille.',
       plan: 'exister',
     },
     {
@@ -817,12 +797,12 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
       // 01/07 (décision d'Alex contre la cannibalisation de Communiquer) :
       // le commerçant publiait sa deuxième actu et se heurtait au plafond sans
       // comprendre pourquoi.
-      desc: 'Une nouvelle que tu publies : nouveau produit, événement, créneau libre. Exister : 1 actu basique par semaine, visible uniquement dans Good Morning Yoppers (pas de bandeau sur ta fiche). Communiquer / Vendre : actus enrichies illimitées (titre + photo + description longue), visibles sur ta fiche + push aux favoris.',
+      desc: 'Une nouvelle que tu publies : nouveau produit, événement, créneau libre. Avec un titre, une photo et une description longue, visible sur ta fiche, dans le Good Morning Yoppers et en push à tes favoris.',
       plan: 'communiquer',
     },
     {
       Icon: Flame, titre: 'Deal',
-      desc: 'Une promotion à durée libre que tu fixes (quelques heures, plusieurs jours, plusieurs semaines). Visible sur ta fiche et envoyée en push à tes Yoppers favoris. Sur Communiquer, le Deal est informatif (le Yopper passe en boutique). Sur Vendre, le Yopper peut commander ou réserver directement depuis le deal.',
+      desc: 'Une promotion à durée libre que tu fixes (quelques heures, plusieurs jours, plusieurs semaines). Visible sur ta fiche et envoyée en push à tes Yoppers favoris. Si tu vends en ligne, le Yopper peut commander ou réserver directement depuis le deal ; sinon, il passe en boutique.',
       plan: 'communiquer',
     },
     {
@@ -832,7 +812,7 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
     },
     {
       Icon: AlertTriangle, titre: 'Alerte',
-      desc: 'Information urgente : fermeture exceptionnelle, rupture, indisponibilité. Bandeau rouge prioritaire sur ta fiche, push immédiat à tes Yoppers favoris. Réservée aux plans Communiquer et Vendre, pas disponible sur Exister.',
+      desc: 'Information urgente : fermeture exceptionnelle, rupture, indisponibilité. Bandeau rouge prioritaire sur ta fiche, push immédiat à tes Yoppers favoris.',
       plan: 'communiquer',
     },
     {
@@ -852,7 +832,7 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
     },
     {
       Icon: BarChart3, titre: 'Statistiques',
-      desc: 'Combien de personnes ont vu ta fiche, combien t’ont mis en favori, combien t’ont envoyé un signal. Avec Vendre, tu suis aussi tes ventes, tes rendez-vous et ton chiffre d’affaires, et tu exportes tout pour ta comptabilité.',
+      desc: 'Combien de personnes ont vu ta fiche, combien t’ont mis en favori, combien t’ont envoyé un signal. Tu suis aussi tes ventes, tes rendez-vous et ton chiffre d’affaires, et tu exportes tout pour ta comptabilité.',
       plan: 'exister',
     },
     {
@@ -998,7 +978,7 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
       // glossaire, donc une ancre de mutation posée dessus seule viserait une
       // autre entrée et ne prouverait rien.
       Icon: Star, titre: 'Carte de fidélité', plan: 'communiquer',
-      desc: 'Tu fixes la règle, par exemple 10 € dépensés donnent 1 point, et ce que le client gagne au bout : une remise, un produit offert. Plus de carton perdu au fond d’un sac, tout se compte tout seul. Dès Communiquer, tu crédites au comptoir avec le numéro de GSM de ton client ; avec Vendre, chaque commande et chaque rendez-vous créditent tout seuls.',
+      desc: 'Tu fixes la règle, par exemple 10 € dépensés donnent 1 point, et ce que le client gagne au bout : une remise, un produit offert. Plus de carton perdu au fond d’un sac, tout se compte tout seul. Tu crédites au comptoir avec le numéro de GSM de ton client, et chaque commande ou rendez-vous pris dans l’app crédite sa carte tout seul.',
     },
     {
       // ⚠️ Le module est complet depuis le 31/07 et n'apparaissait nulle part
@@ -1080,13 +1060,15 @@ function GlossaireFeatures({ categorie = 'alimentaire' }) {
                 <div style={{ flex: 1 }}>
                   <p style={{ fontSize: 13, fontWeight: 800, color: T.ink, margin: 0 }}>{f.titre}</p>
                   <p style={{ fontSize: 12, color: T.deep, margin: '3px 0 0', lineHeight: 1.5 }}>{f.desc}</p>
-                  {f.plan && <BadgePlan plan={f.plan} />}
+                  {/* ✅ Offre unique (17/12) : tout est inclus, la pastille
+                      « Inclus avec … » ne dit plus rien. Reste « En construction ». */}
+                  {f.plan === 'bientot' && <BadgePlan plan={f.plan} />}
                 </div>
               </div>
             )
           })}
           <p style={{ fontSize: 11, color: T.muted, margin: '4px 0 0', textAlign: 'center', lineHeight: 1.5 }}>
-            Tout ce qu&apos;a Exister, Communiquer l&apos;a aussi. Tout ce qu&apos;a Communiquer, Vendre l&apos;a aussi.
+            Tout est inclus dans {NOM_OFFRE}, pour chaque commerce. Seule ta catégorie décide de ce qui existe chez toi.
           </p>
         </div>
       )}
@@ -1379,58 +1361,21 @@ function NavEtape({ retour, continuer, valide, saving, hint, plusTard, plusTardL
 // Bandeau recap adapte au plan choisi affiche en tete de l'etape 5.
 // Resume ce qui se passe a la soumission : essai gratuit si paye (offre de
 // lancement, cf. lib/lancement.js), gratuit a vie si Exister.
-function BandeauRecapPlan({ plan }) {
-  const tarif = getPrixPlan(plan)
-  if (plan === 'exister') {
-    return (
-      <div style={{ background: '#ECFDF5', border: '1px solid #10B98144', borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <CheckCircle size={18} strokeWidth={2.2} color="#10B981"/>
-          <p style={{ fontSize: 13, fontWeight: 800, color: '#065F46', margin: 0 }}>
-            Tout est prêt pour exister sur Yoppaa
-          </p>
-        </div>
-        <p style={{ fontSize: 12.5, color: '#065F46', margin: 0, lineHeight: 1.5 }}>
-          Plan <strong>Exister</strong> : <strong>gratuit à vie</strong>, sans informations de paiement.
-          Ta fiche sera publiée après validation par l&rsquo;équipe Yoppaa, sous 24 h.
-        </p>
-      </div>
-    )
-  }
-  if (plan === 'public') {
-    return (
-      <div style={{ background: '#EFF6FF', border: '1px solid #3B82F644', borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <Briefcase size={18} strokeWidth={2.2} color="#1D4ED8"/>
-          <p style={{ fontSize: 13, fontWeight: 800, color: '#1E3A8A', margin: 0 }}>
-            Plan Public (commune, CPAS, service)
-          </p>
-        </div>
-        <p style={{ fontSize: 12.5, color: '#1E3A8A', margin: 0, lineHeight: 1.5 }}>
-          Accès sur invitation Yoppaa. Validation manuelle après réception de ta demande.
-        </p>
-      </div>
-    )
-  }
-  const tarifFormate = Number.isInteger(tarif.mensuel) ? String(tarif.mensuel) : tarif.mensuel.toFixed(2).replace('.', ',')
+function BandeauRecapPlan() {
+  // ✅ OFFRE UNIQUE (Alex, 17/12) : un seul récapitulatif, pour tous. Aucune
+  // information de paiement n'est demandée, ni maintenant ni à la validation.
   return (
-    <div style={{ background: `linear-gradient(135deg, ${T.pale} 0%, #fff 100%)`, border: `1px solid ${T.light}66`, borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
+    <div style={{ background: '#ECFDF5', border: '1px solid #10B98144', borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <Sparkles size={18} strokeWidth={2.2} color={T.main}/>
-        <p style={{ fontSize: 13, fontWeight: 800, color: T.deep, margin: 0 }}>
-          Plan <span style={{ color: T.main }}>{PLAN_LABEL[plan]}</span> &middot;{' '}
-          {estRegimeLancement()
-            ? `offert jusqu'au ${libelleDernierJourGratuit()}`
-            : `essai ${ESSAI_JOURS_MINIMUM} jours gratuit`}
+        <CheckCircle size={18} strokeWidth={2.2} color="#10B981"/>
+        <p style={{ fontSize: 13, fontWeight: 800, color: '#065F46', margin: 0 }}>
+          {NOM_OFFRE} : tout est inclus
         </p>
       </div>
-      <p style={{ fontSize: 12.5, color: T.deep, margin: 0, lineHeight: 1.5 }}>
-        {estRegimeLancement()
-          ? <>Rien n’est prélevé jusqu’au <strong>{libelleDernierJourGratuit()}</strong> inclus. </>
-          : <>Rien n’est prélevé pendant {ESSAI_JOURS_MINIMUM} jours, comptés depuis la validation de ton dossier. </>}
-        Ensuite, <strong>{tarifFormate}&euro; HTVA / mois</strong>,
-        sans engagement, résiliable à tout moment. On te demandera de renseigner tes
-        informations de paiement après validation de ta fiche par l&rsquo;équipe Yoppaa.
+      <p style={{ fontSize: 12.5, color: '#065F46', margin: 0, lineHeight: 1.5 }}>
+        {phraseCadeau() ? <><strong>{phraseCadeau()}</strong> </> : null}
+        {phraseRegle()} Aucune information de paiement n&rsquo;est demandée.
+        Ta fiche sera publiée après validation par l&rsquo;équipe Yoppaa, sous 24 h.
       </p>
     </div>
   )
@@ -1964,7 +1909,7 @@ function EtapeVerification({ commercant, onboarding, onUpdate, onUpdateOb, onSav
         <Card titre="Récapitulatif">
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: 13, color: T.deep, lineHeight: 1.9 }}>
             <li><strong>Commerce :</strong> {commercant.nom}</li>
-            <li><strong>Plan choisi :</strong> {PLAN_LABEL[commercant.plan]}</li>
+            <li><strong>Offre :</strong> {NOM_OFFRE}, tout inclus</li>
             {[...shopChoices].map(type => {
               const p = SHOP_PRODUCTS.find(p => p.type === type)
               if (!p) return null
@@ -2177,11 +2122,8 @@ function EtapeVerification({ commercant, onboarding, onUpdate, onUpdateOb, onSav
           </button>
           <button onClick={soumettre} disabled={!peutSoumettre || submitting}
             style={{ flex: 1, padding: '0.875rem 1.5rem', borderRadius: 100, border: 'none', background: (!peutSoumettre || submitting) ? `${T.muted}66` : `linear-gradient(135deg, ${T.bgPanel}, ${T.main})`, color: '#fff', fontWeight: 800, fontSize: 15, cursor: (!peutSoumettre || submitting) ? 'not-allowed' : 'pointer', fontFamily: '"DM Sans", sans-serif', boxShadow: peutSoumettre ? `0 6px 20px ${T.main}55` : 'none' }}>
-            {submitting ? 'Envoi…' : (
-              getPlanActif(commercant, onboarding) === 'exister' || getPlanActif(commercant, onboarding) === 'public'
-                ? 'Envoyer ma demande d’activation →'
-                : 'Démarrer mon essai gratuit →'
-            )}
+            {/* ✅ Offre unique (17/12) : il n'y a plus d'essai à démarrer. */}
+            {submitting ? 'Envoi…' : 'Envoyer ma demande d’activation →'}
           </button>
         </div>
       </div>
@@ -2412,223 +2354,3 @@ function CategorieCard({ actif, onClick, titre, sous, exemples, Icon }) {
   )
 }
 
-// 🔴 CE QUI TUE LA PEUR, ET C'EST LA PHRASE LA PLUS IMPORTANTE DE L'ÉCRAN.
-// Constat d'Alex le 21/09 : « ils veulent du Vendre offert jusqu'au 8 janvier
-// mais ils choisissent Exister de peur que ça ne soit pas gratuit ». Leur peur
-// était infondée et c'est CET écran qui la fabriquait : seule la carte Exister
-// portait « Aucune information de paiement demandée », donc par contraste les
-// deux autres avaient l'air d'en demander une. Aucune carte n'est demandée sur
-// aucun des trois, ni ici ni au tableau de bord (`payment_method_collection:
-// 'if_required'`).
-//
-// ⚠️ ELLE NOMME LA SORTIE, ET C'EST TOUT LE SUJET. « Sans engagement,
-// résiliable en 1 clic » est du vocabulaire d'abonnement : il suppose justement
-// l'abonnement qui fait peur. Ce qui rassure, c'est de savoir ce qui arrive si
-// on ne veut plus : on repasse en Exister, et la fiche reste. C'est exactement
-// ce que fait `cron/billing-relances` après ses trois relances.
-const NOTE_SANS_CARTE = 'Aucune carte demandée. À la fin de l\'essai, tu décides : tu continues, ou tu repasses en Exister et tu gardes ta fiche.'
-
-// Cards plan refondues 16/06 (S1) : 3 paliers Yoppaa avec features cohérentes
-// avec lib/plans.js (source unique). Features varient légèrement selon la
-// catégorie pour les plans "Vendre" (RDV vs Click&Collect).
-function CardPlan({ plan, categorie, actif, onClick }) {
-  const p = getPrixPlan(plan)
-  const label = PLAN_LABEL[plan]
-  if (!p) return null
-
-  // ─── CE QUE CHAQUE FORFAIT DONNE VRAIMENT (22/09, audit demandé par Alex) ──
-  //
-  // 🔴 LA MATRICE TRANCHE, PAS LA LANDING. Alex a demandé d'aligner ces cartes
-  // sur celles de la page d'accueil, et un audit des trois sources a montré que
-  // ni l'une ni l'autre ne pouvait servir de référence :
-  //
-  //   - le signup CACHAIT `fidelite` à Communiquer, qui la paie, et la carte
-  //     Vendre se l'attribuait. Un commerçant qui voulait juste une carte au
-  //     comptoir croyait devoir payer 49,90 au lieu de 19,90 ;
-  //   - le signup annonçait le Good Morning « chaque jour » en Exister, alors
-  //     que `ConfigDashboard.js:2989` plafonne à UNE actu par semaine
-  //     calendaire, décision d'Alex du 01/07 contre la cannibalisation ;
-  //   - la landing, elle, promet des push « aux habitants de ta commune » quand
-  //     le code ne connaît que `push_cibles_favoris`, et se contredit 130
-  //     lignes plus loin. On ne l'a donc PAS recopiée.
-  //
-  // ⚠️ ET ON NE VEND AUCUNE CLÉ MORTE. `newsletter_ciblee`,
-  // `segmentation_favoris`, `ia_bridee`, `ia_avancee` et `hardware` valent
-  // `true` dans la matrice et ne sont lues par AUCUNE ligne de code. Décision
-  // d'Alex du 22/09 : on les tait ici, sans toucher à `lib/plans.js`.
-
-  // 🔴 DEUX LIGNES VARIENT, PAS UNE, et c'est ce qui évite de promettre une
-  // réservation de table à un coiffeur. Les six fonctions de métier sont
-  // verrouillées par `canDoAvecCategorie` (lib/plans.js:410-411) : aucune ne
-  // doit jamais passer en ligne fixe.
-  //
-  // ⚠️ LA VENTE EN LIGNE, ELLE, N'EST PAS VERROUILLÉE PAR LE MÉTIER. La fiche
-  // publique décide avec `canDo(forfait, 'commande')`, sans la catégorie
-  // (app/commander/[slug]/page.js:3305) : Le Dressing de Sophie vend déjà en
-  // ligne aujourd'hui. Décision d'Alex du 22/09 : c'est le code qui tourne qui
-  // fait foi, et les trois métiers l'annoncent avec leur propre mot.
-  const VENDRE_VENTE = categorie === 'vitrine'
-    ? 'Rendez-vous en ligne, réservables 24 h sur 24'
-    : categorie === 'detail'
-      // ⚠️ « EXPÉDITION », PAS « ENVOI », ET UNE GARDE ME L'A APPRIS. C'est le
-      // mot de la colonne `boutique_mode_vente`, qui vaut `retrait`,
-      // `expedition` ou `les_deux`, et c'est aussi celui de la landing.
-      // `verif:plans` exige la formule exacte depuis le jour où le signup
-      // promettait une « réservation produit » qui n'a jamais existé.
-      ? 'Vente en ligne : retrait en magasin ou expédition'
-      : 'Commande à l’avance : retrait ou livraison'
-
-  const VENDRE_MODULE = categorie === 'vitrine'
-    ? 'Abonnements et cartes de séances, plusieurs praticiens'
-    : categorie === 'detail'
-      ? 'Tes articles avec leurs tailles et leurs couleurs'
-      : 'Réservation de table, et tes invendus du soir'
-
-  const PLAN_CONFIG = {
-    exister: {
-      tagline: 'Ton commerce existe en ligne, sans rien débourser',
-      essai: false,
-      features: [
-        'Ta fiche : photos illimitées, horaires détaillés, tes prix',
-        'Référencée sur Google et retrouvée dans l’app',
-        // 🔴 « CHAQUE JOUR » ÉTAIT FAUX. Une actu par semaine calendaire en
-        // Exister, et c'est voulu : voir le commentaire en tête.
-        'Une actu par semaine, publiée dans le Good Morning de ta commune',
-        'Favoris et signaux : le quartier te dit ce qu’il cherche',
-        'Tes statistiques : vues, favoris, signaux',
-      ],
-      note: 'Aucune information de paiement demandée',
-    },
-    communiquer: {
-      tagline: 'Ta commune entend parler de toi chaque matin',
-      essai: true,
-      features: [
-        'Tout Exister, plus :',
-        'Actus illimitées, deals, Bonnes affaires',
-        'Alertes urgentes sur ta fiche : fermeture, rupture',
-        'Ta place chaque matin dans le Good Morning, en priorité',
-        // ⚠️ « à tes favoris », jamais « à ta commune » : le code ne sait
-        // toucher que ceux qui t'ont mis en favori.
-        'Push à tes favoris, autant que tu veux',
-        // 🔴 LA LIGNE QUI MANQUAIT, ET QUI COÛTAIT 30 € PAR MOIS AU COMMERÇANT.
-        'Carte de fidélité au comptoir : le GSM de ton client suffit',
-        'Tes statistiques détaillées : audience et engagement',
-        'Un assistant qui rédige tes textes',
-      ],
-      note: NOTE_SANS_CARTE,
-    },
-    vendre: {
-      tagline: 'Pour transactionner et fidéliser',
-      essai: true,
-      recommande: true,
-      features: [
-        'Tout Communiquer, plus :',
-        VENDRE_VENTE,
-        VENDRE_MODULE,
-        // ⚠️ LE COMPTOIR AUSSI, et il n'était écrit nulle part : `paiement_cash`
-        // (lib/plans.js:236) existe pour de vrai. Un commerçant qui n'encaisse
-        // qu'à la remise croyait que Vendre ne servait qu'au paiement en ligne.
-        'Paiement en ligne ou au comptoir, sans commission Yoppaa',
-        // 🔴 CE QUE VENDRE AJOUTE VRAIMENT À LA FIDÉLITÉ. Communiquer a déjà la
-        // carte au comptoir ; ici c'est `fidelite_auto` (lib/plans.js:239) :
-        // chaque vente et chaque rendez-vous créditent sans geste.
-        'La fidélité se crédite toute seule à chaque vente',
-        `${libelleBon(categorie, { pluriel: true, majuscule: true })} à offrir, et export comptable`,
-      ],
-      note: NOTE_SANS_CARTE,
-    },
-  }
-  const cfg = PLAN_CONFIG[plan]
-  if (!cfg) return null
-
-  return (
-    <button onClick={onClick}
-      style={{
-        width: '100%', textAlign: 'left', padding: '16px 18px', borderRadius: 16,
-        border: `2px solid ${actif ? T.bgPanel : T.hairline}`,
-        background: actif ? T.bgPanel : '#fff',
-        color: actif ? '#fff' : T.ink,
-        cursor: 'pointer', fontFamily: '"DM Sans", sans-serif',
-        transition: 'all 0.15s',
-        boxShadow: actif ? `0 12px 28px rgba(22,6,54,0.25)` : 'none',
-        position: 'relative',
-      }}>
-      {cfg.recommande && !actif && (
-        <span style={{
-          position: 'absolute', top: -10, right: 14,
-          background: T.main, color: '#fff', fontSize: 10, fontWeight: 800,
-          padding: '3px 10px', borderRadius: 100, letterSpacing: '0.5px', textTransform: 'uppercase',
-        }}>Recommandé</span>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 900, fontSize: 20, letterSpacing: '-0.4px' }}>{label}</span>
-        {/* 🔴 LE PRIX S'EFFACE TANT QUE L'ESSAI COURT (21/09). Il s'affichait en
-            16 px poids 900, et « Offert jusqu'au 8 janvier » en 11 px sous la
-            tagline : l'œil tombait sur 49,90 € et jamais sur l'offre. Le mot
-            « puis » fait tout le travail, parce qu'il dit à lui seul que ce
-            n'est pas maintenant. Le montant reste lisible, il n'est pas caché :
-            une offre qui masque son prix se paie en méfiance. */}
-        {p.mensuel === 0 ? (
-          <span style={{ fontSize: 13, fontWeight: 800, color: actif ? T.light : T.main }}>Gratuit à vie</span>
-        ) : cfg.essai ? (
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: actif ? T.light : T.muted }}>
-            puis {euros(p.mensuel)} HTVA/mois
-          </span>
-        ) : (
-          <span style={{ fontSize: 16, fontWeight: 900, color: actif ? '#fff' : T.ink }}>
-            {euros(p.mensuel)}<span style={{ fontSize: 11, fontWeight: 600, color: actif ? T.light : T.muted, marginLeft: 2 }}>HTVA/mois</span>
-          </span>
-        )}
-      </div>
-
-      <p style={{ fontSize: 12, color: actif ? T.light : T.main, fontWeight: 700, margin: '0 0 10px' }}>
-        {cfg.tagline}
-      </p>
-
-      {/* La pastille prend la place que le prix occupait : c'est elle que le
-          commerçant doit lire en premier sur un forfait payant. */}
-      {cfg.essai && (
-        <p style={{
-          fontSize: 12.5, fontWeight: 800,
-          color: actif ? '#fff' : '#065F46',
-          background: actif ? 'rgba(255,255,255,0.12)' : '#ECFDF5',
-          padding: '5px 11px', borderRadius: 100, display: 'inline-block',
-          margin: '0 0 10px', letterSpacing: '0.3px',
-        }}>{estRegimeLancement()
-          ? `Offert jusqu'au ${libelleDernierJourGratuit()}`
-          : `${ESSAI_JOURS_MINIMUM} jours d'essai gratuit`}</p>
-      )}
-
-      <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {cfg.features.map((f, i) => (
-          <li key={i} style={{
-            fontSize: 12, lineHeight: 1.45,
-            color: actif ? 'rgba(255,255,255,0.92)' : T.deep,
-            display: 'flex', alignItems: 'flex-start', gap: 6,
-          }}>
-            <span style={{ color: actif ? T.light : T.main, flexShrink: 0, marginTop: 2 }}>
-              {f.startsWith('Tout ') ? <Sparkles size={13} strokeWidth={2}/> : <Check size={13} strokeWidth={2.4}/>}
-            </span>
-            <span style={{ fontWeight: f.startsWith('Tout ') ? 800 : 500 }}>{f}</span>
-          </li>
-        ))}
-      </ul>
-
-      {/* ⚠️ LA NOTE DU FORFAIT PAYANT N'EST PAS UNE NOTE DE BAS DE PAGE. En
-          10,5 px gris italique, la seule phrase qui lève l'hésitation se lisait
-          comme une mention légale, donc ne se lisait pas. Elle garde sa place,
-          elle change de poids. Celle d'Exister reste discrète : elle confirme
-          une gratuité que personne ne met en doute. */}
-      <p style={{
-        fontSize: cfg.essai ? 11.5 : 10.5,
-        color: actif ? (cfg.essai ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.65)') : (cfg.essai ? T.deep : T.muted),
-        fontWeight: cfg.essai ? 600 : 400,
-        fontStyle: cfg.essai ? 'normal' : 'italic',
-        lineHeight: 1.45, margin: 0,
-      }}>
-        {cfg.note}
-      </p>
-    </button>
-  )
-}

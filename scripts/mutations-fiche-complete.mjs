@@ -31,6 +31,16 @@ const EMAILS = 'lib/resend.js'
 const LANDING = 'app/components/LandingReveal.js'
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : un paiement est exigé à qui ne vend rien",
+    fichier: 'lib/fiche-complete.js',
+    de: "  return aLeDroit && (!OFFRE_UNIQUE || vendQuelqueChose(commercant))",
+    vers: "  return aLeDroit" },
+  { nom: "🔴 OFFRE UNIQUE : allumer la commande ne fait plus demander le paiement",
+    fichier: 'lib/fiche-complete.js',
+    de: "  return commercant?.commande_actif === true || commercant?.rdv_actif === true",
+    vers: "  return commercant?.rdv_actif === true" },
+
   // ─── LA LISTE D ALEX ─────────────────────────────────────────────────────
   { nom: '🔴 deux articles suffisent a publier',
     fichier: REGLE, de: '      atteint: nbCat >= MIN_CATALOGUE,', vers: '      atteint: nbCat >= 2,' },
@@ -52,8 +62,6 @@ const MUTATIONS = [
     fichier: REGLE, de: "  if (plan === 'exister' && commercant?.categorie === 'vitrine') return false", vers: '  if (false) return false' },
   { nom: '🔴 un commerce qui change d endroit doit fournir des horaires',
     fichier: REGLE, de: '  if (commercant?.siege_social_est_lieu_activite === false) return false', vers: '  if (false) return false' },
-  { nom: '🔴 un paiement est exige en Exister, ou rien ne s encaisse',
-    fichier: REGLE, de: "  return peut(commercant, 'paiement_ligne', maintenant) || peut(commercant, 'paiement_cash', maintenant)", vers: '  return true' },
   { nom: '🔴 les DEUX moyens de paiement sont exiges au lieu d un sur deux',
     fichier: REGLE, de: '  return stripeOK || cashOK', vers: '  return stripeOK && cashOK' },
   { nom: '⚠️ une boutique qui expedie passe avec le seul paiement sur place',

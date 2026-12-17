@@ -18,7 +18,8 @@
 
 import { useState, useEffect } from 'react'
 import { Check, AlertTriangle, X } from 'lucide-react'
-import { ESSAI_JOURS_MINIMUM, estRegimeLancement, libelleDernierJourGratuit } from '@/lib/lancement'
+import { libelleDernierJourGratuit } from '@/lib/lancement'
+import { SEUIL_GRATUIT_MOIS, prixAuDela, avantDebutCompte } from '@/lib/offre'
 
 const T = {
   ink:    '#1A0840',
@@ -625,28 +626,22 @@ export default function BrandKit() {
       },
     },
     {
-      // Demandé par Alex le 20/08 : inviter les commerçants et annoncer
-      // l'offre de lancement.
-      // 🔴 RÉÉCRIT LE 14/10 : l'offre redevient une DURÉE, et pour toujours.
-      // Alex a rendu les 100 jours permanents, comptés depuis l'inscription :
-      // « Gratuit jusqu'au 8 janvier » serait faux pour qui s'inscrit demain.
-      // ⚠️ « quel que soit le forfait » est la promesse exacte : la gratuité
-      // vaut sur Communiquer comme sur Vendre, aucun palier n'en est exclu.
-      // ⚠️ Et JAMAIS « 100 % te revient » : la formule vraie est qu'il n'y a
-      // aucune commission, l'abonnement étant notre seul revenu. Les frais
-      // bancaires, eux, restent ceux de la banque.
-      // ✅ 17/12 : l'offre du moment, comme la landing (« tout est offert
-      // jusqu'au 28 février » jusqu'au 31 janvier, puis les 30 jours de Vendre).
-      title: estRegimeLancement() ? `Post FB · offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}` : `Post FB · ${ESSAI_JOURS_MINIMUM} jours offerts`,
+      // ✅ OFFRE UNIQUE (Alex, 17/12) : le visuel dit l'offre qui dure (tout
+      // inclus, gratuit jusqu'au seuil), et le cadeau de lancement tant qu'il
+      // court, dans les mots des posts programmés dès le 21/12.
+      // ⚠️ Et JAMAIS « 100 % te revient » : il n'y a aucune commission Yoppaa,
+      // mais les frais de paiement existent.
+      title: avantDebutCompte() ? `Post FB · offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}` : `Post FB · gratuit jusqu'à ${SEUIL_GRATUIT_MOIS} par mois`,
       dims: { w: 1080, h: 1080 },
-      filename: estRegimeLancement() ? 'yoppaa-post-fb-offert-28-fevrier-1080' : `yoppaa-post-fb-${ESSAI_JOURS_MINIMUM}-jours-offerts-1080`,
-      sub: estRegimeLancement() ? 'offre de lancement · appel aux commerçants' : 'offre permanente · appel aux commerçants',
+      filename: avantDebutCompte() ? 'yoppaa-post-fb-offert-28-fevrier-1080' : `yoppaa-post-fb-gratuit-${SEUIL_GRATUIT_MOIS}-par-mois-1080`,
+      sub: avantDebutCompte() ? 'offre de lancement · appel aux commerçants' : 'offre permanente · appel aux commerçants',
       options: {
-        titre: estRegimeLancement() ? `Tout est offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}.` : `${ESSAI_JOURS_MINIMUM} jours offerts sur Vendre.`,
+        titre: avantDebutCompte()
+          ? `Tout est offert jusqu'au ${libelleDernierJourGratuit({ avecAnnee: false })}.`
+          : `Tout inclus. Gratuit jusqu'à ${SEUIL_GRATUIT_MOIS} commandes par mois.`,
         // ⚠️ « Yoppaa ne prend » ET PAS « aucune commission » tout court : sans
-        // sujet, la phrase se lit « aucun frais du tout », et c'est FAUX, les
-        // frais bancaires restent ceux de la banque. Le banc l'a attrapée.
-        sousTitre: 'Quel que soit le forfait, sans carte de paiement. Yoppaa ne prend aucune commission sur tes ventes.',
+        // sujet, la phrase se lit « aucun frais du tout ».
+        sousTitre: `Tout inclus, pour tous, sans carte de paiement. Au-delà de ${SEUIL_GRATUIT_MOIS} par mois, ${prixAuDela()} le mois. Yoppaa ne prend aucune commission sur tes ventes.`,
         showFooter: true, bigDotsSignature: true,
       },
     },

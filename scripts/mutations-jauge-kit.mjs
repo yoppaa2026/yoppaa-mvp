@@ -23,6 +23,12 @@ const RACINE = 'c:/Users/HP/yoppaa-mvp'
 const chemin = (f) => `${RACINE}/${f}`
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : le grand chiffre du papier est recopié à la main", banc: "verif:kit",
+    fichier: 'app/brand-kit/commercant/page.js',
+    de: "color: T.light, flexShrink: 0 }}>{SEUIL_GRATUIT_MOIS}</span>",
+    vers: "color: T.light, flexShrink: 0 }}>60</span>" },
+
   // ══ LA RÈGLE ══
   { nom: '🔴 LE SENS S’INVERSE : ce qui déborde annoncerait qu’il reste de la place',
     banc: 'verif:kit', fichier: 'lib/jauge-page.js',
@@ -186,17 +192,6 @@ const MUTATIONS = [
   //
   // 🔴 UN PRIX RECOPIÉ SUR UN PAPIER PLASTIFIÉ NE SE CORRIGE PLUS, et les
   // tarifs sont paramétrables par variable d'environnement dans `lib/plans.js`.
-  { nom: '🔴 un tarif est écrit en dur sur le papier au lieu d’être lu dans lib/plans.js',
-    banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',
-    // ⚠️ ANCRE RECALÉE LE 14/10 : les formules sont un tableau au verso.
-    de: "prix: euros(getPrixPlan('communiquer').mensuel)", vers: "prix: '19,90 €'" },
-
-  { nom: '🔴 le HTVA disparaît : un prix TTC sous-entendu chez un professionnel',
-    banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',
-    // ⚠️ ANCRE RECALÉE LE 14/10 (formules au verso).
-    de: "prix: euros(getPrixPlan('vendre').mensuel), sous: 'HTVA par mois'",
-    vers: "prix: euros(getPrixPlan('vendre').mensuel), sous: 'par mois'" },
-
   // ══ LES APLATS PÂLES (29/08) ══
   //
   // 🔴 CE DÉFAUT NE SE VOIT NULLE PART À L'ÉCRAN. Le violet très clair ressort

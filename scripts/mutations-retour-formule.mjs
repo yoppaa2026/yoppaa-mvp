@@ -40,23 +40,7 @@ const MUTATIONS = [
     fichier: LANCEMENT,
     de: '  if (Number.isNaN(d.getTime())) return null',
     vers: '' },
-  { nom: '🔴 la ligne Stripe affiche encore le 9 janvier « inclus »',
-    fichier: BORD,
-    de: '  const finEssai = dateLongue(dernierJourAvant(commercant?.subscription_trial_end))',
-    vers: '  const finEssai = dateLongue(commercant?.subscription_trial_end)' },
-  { nom: '🔴 la page d abonnement affiche encore le 9 janvier',
-    fichier: ABO,
-    de: '<strong>{libelleFinEssaiReelle(dernierJourAvant(commercant.subscription_trial_end))}</strong> inclus.',
-    vers: '<strong>{libelleFinEssaiReelle(commercant.subscription_trial_end)}</strong> inclus.' },
   // ─── LES PASTILLES ──────────────────────────────────────────────────────
-  { nom: '🔴 « Dégustation en cours » revient',
-    fichier: BORD,
-    de: "          {!exempt && (enEssai || degustation) && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Essai en cours</span>}",
-    vers: "          {!exempt && enEssai && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Essai en cours</span>}{!exempt && degustation && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Dégustation en cours</span>}" },
-  { nom: '🔴 la pastille oublie l essai de la formule au-dessus',
-    fichier: BORD,
-    de: "          {!exempt && (enEssai || degustation) && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Essai en cours</span>}",
-    vers: "          {!exempt && enEssai && <span style={{ ...s.tag, background: T.pale, color: T.deep }}>Essai en cours</span>}" },
   // ─── L'ACTION ───────────────────────────────────────────────────────────
   { nom: '🔴 le retour part sans confirmation',
     fichier: BORD,
@@ -78,10 +62,6 @@ const MUTATIONS = [
     fichier: BORD,
     de: '      <BandeauEssai commercant={commercant} onEssayer={demarrerEssai} onRevenir={revenirASaFormule} />',
     vers: '      <BandeauEssai commercant={commercant} onEssayer={demarrerEssai} />' },
-  { nom: '🔴 « Mon compte » perd sa porte de retour',
-    fichier: BORD,
-    de: 'illisible={commercantIllisible} onRevenir={revenirASaFormule} />}',
-    vers: 'illisible={commercantIllisible} />}' },
 ]
 
 const lancer = () => {

@@ -385,8 +385,8 @@ export default function TabPaiements({ commercantId, toast }) {
       <div style={{ background: T.pale, borderRadius: 10, padding: '12px 14px', border: `1px solid ${T.main}22` }}>
         <p style={{ fontSize: 12, color: T.deep, margin: 0, lineHeight: 1.55 }}>
           🔒 <strong>Sécurité & autonomie</strong> : Yoppaa n'a JAMAIS accès à ton argent. Tous les paiements transitent
-          directement de la carte du client vers ton IBAN via Stripe Connect Express. Tu gardes 100% des paiements
-          (zéro commission Yoppaa sur les transactions, on gagne uniquement sur ton abonnement mensuel).
+          directement de la carte du client vers ton IBAN via Stripe Connect Express. Yoppaa ne prend aucune
+          commission sur tes ventes : seuls les frais de paiement de Stripe s&rsquo;appliquent.
         </p>
       </div>
     </div>

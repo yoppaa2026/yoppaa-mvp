@@ -33,6 +33,7 @@ import { calculerTrialEnd, trialEndCommercant, trialEndPassageVendre, isTrialDif
 import { sansProse } from './lire-code.mjs'
 import { jsonLdLanding, jsonLdLandingString, echapperJsonLd, SITE_URL } from '../lib/seo-landing.js'
 import { getPrixPlan, prixTTC, TVA_ABONNEMENT_POURCENT } from '../lib/plans.js'
+import { NOM_OFFRE, phraseRegle } from '../lib/offre.js'
 import robots from '../app/robots.js'
 import { FACEBOOK_URL, INSTAGRAM_URL, RESEAUX_URLS } from '../lib/reseaux.js'
 import { LIBELLE_COMMERCANT, LIBELLE_HABITANT } from '../lib/libelles-audience.js'
@@ -434,7 +435,11 @@ function sansCommentaires(src) {
   // COMMENTAIRE qui raconte la phrase d'avant. Une garde qui cherche un mot le
   // trouve dans sa propre explication, et la prose n'est pas ce que le
   // commerçant lit. On vise ce qui s'affiche.
-  const codePage = sansProse(lire('app/dashboard/abonnement/page.js').replace(/\r\n/g, '\n'))
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : la page d'abonnement renvoie vers
+  // « Mon compte », qui dit désormais l'offre et le montant d'un mois au-delà.
+  const codeBord = sansProse(lire('app/dashboard/ConfigDashboard.js').replace(/\r\n/g, '\n'))
+  const iMonCompte = codeBord.indexOf('function TabMonCompte(')
+  const codePage = iMonCompte >= 0 ? codeBord.slice(iMonCompte, codeBord.indexOf('<BlocFacturation', iMonCompte)) : ''
   verifier('la page ne promet plus une TVA « selon votre pays »',
     !/selon votre pays/.test(codePage),
     'la phrase de Stripe Tax est revenue, alors que le taux appliqué est un taux belge fixe')
@@ -444,9 +449,9 @@ function sansCommentaires(src) {
 
   // 🔴 ET LE TAUX N'Y EST PAS ÉCRIT EN DUR, exactement comme les dates d'essai.
   // Un chiffre recopié dans une page finit toujours par contredire la facture.
-  verifier('le taux affiché vient de la constante, pas d’un nombre recopié',
-    /TVA_ABONNEMENT_POURCENT/.test(codePage) && !/\b21\s*%/.test(codePage),
-    'un taux est écrit en dur dans la page au lieu de descendre de lib/plans.js')
+  verifier('le montant TTC est calculé, pas un nombre recopié',
+    /prixTTC\(PRIX_MOIS_AU_DELA_HTVA\)/.test(codePage) && !/\b21\s*%/.test(codePage) && !/47,19/.test(codePage),
+    'le montant TTC doit descendre de prixTTC et de lib/offre.js')
 
   // ── AUCUNE CARTE DEMANDÉE, NULLE PART (décision d'Alex, 21/09) ──────────
   // 🔴 C'EST UNE GARDE CONTRE UNE ABSENCE, et c'est le pire genre de défaut.
@@ -476,37 +481,22 @@ function sansCommentaires(src) {
   // avaient l'air d'en réclamer une. La note des forfaits payants doit dire
   // les DEUX choses : pas de carte, et ce qui arrive s'il ne continue pas.
   const codeSignup = sansProse(lire('app/signup/page.js').replace(/\r\n/g, '\n'))
-  const notesSansCarte = (codeSignup.match(/note:\s*NOTE_SANS_CARTE/g) || []).length
-  verifier('les DEUX forfaits payants portent la note qui lève la peur', notesSansCarte === 2,
-    `${notesSansCarte} forfait(s) sur 2 la portent : celui qui ne l’a pas continuera de faire reculer`)
-  verifier('la note dit qu’aucune carte n’est demandée',
-    /Aucune carte demandée/.test(codeSignup),
-    'retour au vocabulaire d’abonnement, qui suppose justement l’abonnement qui fait peur')
-  // 🔴 ON COMPTE, ET C'EST MON PROPRE AJOUT QUI L'A IMPOSÉ. Cette garde
-  // cherchait « repasses en Exister » dans tout le fichier et marchait. Puis
-  // l'encart de formule, ajouté le 21/09, a écrit les mêmes mots ailleurs :
-  // retirer la phrase de la NOTE ne la faisait plus rougir. Le piège du mot
-  // trouvé ailleurs, créé par sa propre correction. Deux endroits doivent la
-  // porter, et on le dit.
-  const sorties = (codeSignup.match(/repasses en Exister/g) || []).length
-  verifier('la sortie est nommée aux DEUX endroits : la note et l’encart', sorties === 2,
-    `${sorties} mention(s) de la sortie, attendu 2 : sans elle, « aucune carte » se lit comme un piège à retardement`)
-  verifier('et la fiche conservée est dite, elle aussi',
-    (codeSignup.match(/gardes ta fiche/g) || []).length === 2,
-    'ce qu’il garde en repassant en Exister n’est plus dit des deux côtés')
+  // ✅ REPOINTÉES LE 17/12 (offre unique). Les cartes de formule et leur « note
+  // qui lève la peur » ont disparu avec les formules : il n'y a plus rien à
+  // choisir par prudence. Ce qui reste à tenir, ce sont les mêmes faits, dits
+  // sur la carte unique : aucune carte de paiement, la règle du seuil, la TVA
+  // datée (sur la facture d'un mois au-delà, jamais « au moment du paiement »).
+  verifier('l’inscription dit qu’aucune carte de paiement n’est demandée',
+    /Sans carte de paiement/.test(codeSignup) && /Aucune information de paiement n&rsquo;est demandée/.test(codeSignup),
+    'le commerçant doit lire, avant de s’inscrire, qu’on ne lui demandera rien')
+  verifier('la règle du seuil est dite, lue dans lib/offre.js',
+    (codeSignup.match(/phraseRegle\(\)/g) || []).length >= 2,
+    'la carte et le récapitulatif doivent dire la même règle')
 
-  // 🔴 ET LE PRIX NE REPREND PAS LE DESSUS. Il s'affichait en 16 px poids 900
-  // pendant que l'offre tenait en 11 px sous la tagline : l'œil tombait sur
-  // 49,90 € et jamais sur ce qui le rend gratuit. Le mot « puis » porte toute
-  // la nuance, donc c'est lui qu'on mesure.
-  verifier('le prix d’un forfait en essai est annoncé par « puis »',
-    /puis \{euros\(p\.mensuel\)\}/.test(codeSignup),
-    'le montant est redevenu l’élément fort de la carte, devant l’offre qui l’annule')
-
-  // ⚠️ ET LA PHRASE SUR LA TVA NE BRANDIT PLUS UN PAIEMENT SOUS LES CARTES :
-  // elle le DATE. Même règle que la page d'abonnement pour le taux.
+  // ⚠️ ET LA PHRASE SUR LA TVA NE BRANDIT PLUS UN PAIEMENT : elle le DATE, sur
+  // la facture d'un mois au-delà. Même règle que pour le taux.
   verifier('la TVA est datée, pas brandie au moment de l’hésitation',
-    !/au moment du paiement/.test(codeSignup) && /première facture/.test(codeSignup),
+    !/au moment du paiement/.test(codeSignup) && /s’ajoute sur sa facture/.test(codeSignup),
     'la phrase annonce un paiement à l’instant précis où le commerçant se demande si ça va lui coûter quelque chose')
   verifier('le taux de l’inscription descend de lib/plans.js',
     /TVA_ABONNEMENT_POURCENT/.test(codeSignup) && !/\b21\s*%/.test(codeSignup),
@@ -514,27 +504,21 @@ function sansCommentaires(src) {
 
   // ── CE QUE LE CHOIX ENGAGE, DIT LÀ OÙ IL SE FAIT (21/09) ────────────────
   //
-  // 🔴 DEUX ERREURS RÉELLES, UNE SEULE CAUSE. L'information existait déjà, dans
-  // le sous-titre de la carte, en 12 px gris. Trois commerçants ont pris
-  // Exister « de peur que ça ne soit pas gratuit », et ICONIC, boutique de
-  // vêtements, s'est inscrite en Alimentaire parce qu'elle y a lu « commande »
-  // et « livraison », c'est-à-dire ce qu'elle voulait FAIRE.
+  // 🔴 ICONIC, boutique de vêtements, s'est inscrite en Alimentaire parce
+  // qu'elle y a lu « commande » et « livraison ». L'encart de catégorie reste ;
+  // celui de la formule est devenu celui de l'offre (17/12).
   const encarts = (codeSignup.match(/<EncartChoix /g) || []).length
-  verifier('les DEUX choix engageants portent leur encart', encarts === 2,
-    `${encarts} encart(s), attendu 2 : celui de la catégorie et celui de la formule`)
+  verifier('les DEUX encarts sont là : la catégorie et l’offre', encarts === 2,
+    `${encarts} encart(s), attendu 2 : celui de la catégorie et celui de l’offre`)
+  verifier('la carte de l’offre a remplacé celle des formules',
+    /<Card titre="Ton activité">/.test(codeSignup) && /<Card titre=\{`Ton offre : \$\{NOM_OFFRE\}`\}>/.test(codeSignup)
+    && !/Choisis ta formule/.test(codeSignup),
+    'une carte de choix de formule est revenue')
 
-  // ⚠️ ET LES SOUS-TITRES GRIS NE REVIENNENT PAS PAR-DESSUS. Deux blocs qui
-  // disent la même chose, dont un que personne ne lit, c'est la situation
-  // d'avant avec un encart en plus.
-  verifier('les deux cartes ont bien cédé la place à leur encart',
-    /<Card titre="Ton activité">/.test(codeSignup) && /<Card titre="Choisis ta formule">/.test(codeSignup),
-    'un sous-titre est revenu sur une Card qui porte déjà un encart')
-
-  // 🔴 ON NE PROMET PAS CE QU'ON NE SAIT PAS FAIRE. Vérifié le 21/09 : la
-  // colonne `categorie` n'est écrite NULLE PART dans le tableau de bord, seule
-  // l'équipe peut la corriger. Un « tu pourras changer » serait un mensonge.
+  // 🔴 ON NE PROMET PAS CE QU'ON NE SAIT PAS FAIRE. La colonne `categorie`
+  // n'est écrite NULLE PART dans le tableau de bord, seule l'équipe la corrige.
   const iCat = codeSignup.indexOf('Choisis d’après ce que tu vends')
-  const iForm = codeSignup.indexOf('Prends la formule dont tu as besoin')
+  const iForm = codeSignup.indexOf('Tout est inclus, pour tous')
   verifier('les deux encarts sont là où on les cherche',
     iCat >= 0 && iForm > iCat,
     'un encart a été renommé ou déplacé : les gardes suivantes ne mesurent plus rien')
@@ -546,22 +530,16 @@ function sansCommentaires(src) {
     /hello@yoppaa\.app/.test(encartCat),
     'on annonce un choix définitif sans dire à qui s’adresser : c’est une impasse')
 
-  // ⚠️ LA DATE NE S'ÉCRIT PAS À LA MAIN, MÊME DANS UN ENCART. Le banc refuse
-  // les dates en dur depuis le 20/08, et `libelleDernierJourGratuit` est déjà
-  // employé ailleurs dans le fichier : on VISE la tranche de l'encart, sinon on
-  // le trouverait sur les pastilles des cartes et la garde serait complice.
-  //
-  // 🔴 ET LA TRANCHE SE FERME. Ma première version faisait `slice(iForm)` tout
-  // court, donc jusqu'à la FIN du fichier : elle englobait `CardPlan`, qui
-  // appelle la même fonction. La garde restait verte quand on recopiait la date
-  // dans l'encart. Une tranche ouverte d'un seul côté ne vise rien.
+  // ⚠️ LA DATE NE S'ÉCRIT PAS À LA MAIN, MÊME DANS UN ENCART : le cadeau de
+  // lancement vient de `phraseCadeau()` (lib/offre.js → lib/lancement.js).
+  // La tranche se FERME sur l'encart, sinon elle lirait tout le fichier.
   const finEncart = codeSignup.indexOf('</EncartChoix>', iForm)
-  verifier('l’encart de formule est bien refermé',
+  verifier('l’encart de l’offre est bien refermé',
     finEncart > iForm,
     'la tranche de l’encart n’a pas de fin : la garde suivante lirait tout le fichier')
   const encartForm = codeSignup.slice(iForm, finEncart)
-  verifier('🔴 la date de l’encart descend de lib/lancement.js',
-    /libelleDernierJourGratuit\(\)/.test(encartForm),
+  verifier('🔴 le cadeau de l’encart descend de la règle',
+    /phraseCadeau\(\)/.test(encartForm) && /phraseRegle\(\)/.test(encartForm) && !/28 février/.test(encartForm),
     'une date recopiée dans l’encart finira par contredire la facture')
 
   // 🔴 LES SOUS-TITRES DE CATÉGORIE NOMMENT UN MÉTIER, PLUS UNE CAPACITÉ.
@@ -581,7 +559,8 @@ function sansCommentaires(src) {
     ['la landing dévoilée', 'app/components/LandingReveal.js'],
     ['la landing de teasing', 'app/components/LandingTeasing.js'],
     ["la page d'inscription", 'app/signup/page.js'],
-    ["l'onglet Abonnement", 'app/dashboard/abonnement/page.js'],
+    // ✅ 17/12 : l'onglet Abonnement n'affiche plus rien (redirection vers
+    // « Mon compte ») : il n'a plus de texte à garder.
   ]
   for (const [nom, chemin] of cibles) {
     const visible = sansCommentaires(lire(chemin))
@@ -608,16 +587,18 @@ function sansCommentaires(src) {
   const reveal = sansCommentaires(lire('app/components/LandingReveal.js'))
   // (L'espace peut être insécable, `&nbsp;`, pour que « 100 » ne reste pas
   // seul en fin de ligne.)
-  verifier('la landing annonce la durée de l’essai, lue dans la règle',
-    (reveal.match(/\{ESSAI_JOURS_MINIMUM\}(?: |&nbsp;)jours/g) || []).length >= 3,
-    `${(reveal.match(/\{ESSAI_JOURS_MINIMUM\}(?: |&nbsp;)jours/g) || []).length} endroit(s)`)
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : plus d'essai à durée. La landing dit
+  // le SEUIL de l'offre, lu dans `lib/offre.js`, partout où elle le chiffre.
+  const seuilsLanding = (reveal.match(/\{SEUIL_GRATUIT_MOIS\}/g) || []).length
+  verifier('la landing annonce le seuil de l’offre, lu dans la règle',
+    seuilsLanding >= 6 && !/\b60 commandes/.test(reveal), `${seuilsLanding} endroit(s)`)
   verifier('🔴 la landing n’écrit jamais « 100 jours » à la main',
     !/\b100 jours\b/.test(reveal))
   verifier('🔴 la landing ne promet plus une date de fin de gratuité',
     !/libelleDernierJourGratuit\(\)|libelleFinEssaiLancement\(\)|8 janvier|9 janvier/.test(reveal),
     'les 100 jours se comptent dès l’inscription : une date commune serait fausse')
-  verifier('et elle dit d’où partent les jours',
-    /dès ton inscription/.test(reveal))
+  verifier('et elle dit que le cadeau de lancement est sans limite',
+    /tout est offert, sans limite/.test(reveal))
   // La date d'ouverture ne s'écrit plus que dans les branches « datée » des
   // habitants (le message d'envoi, la barre de la commune).
   verifier("la landing ne dit la date d'ouverture que si elle est décidée",
@@ -635,18 +616,21 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 17/12 : « jamais un total de jours offerts » (brief v4).
   // L'inscription dit la DATE, lue dans la règle, à ses cinq endroits
   // (bandeau, encart, récapitulatif deux fois, carte de formule) : on COMPTE.
-  const datesSignup = signup.split('libelleDernierJourGratuit(').length - 1
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : le dernier jour offert se dit au
+  // bandeau (date) et par `phraseCadeau()` (encart, récapitulatif) : on COMPTE.
+  const datesSignup = (signup.split('libelleDernierJourGratuit(').length - 1) + (signup.match(/phraseCadeau\(\)/g) || []).length
   verifier("l'inscription annonce le dernier jour offert, lu dans la règle, partout",
-    datesSignup >= 5 && !/joursOffertsAuLancement\(\)/.test(signup), `${datesSignup} endroit(s)`)
+    datesSignup >= 4 && !/joursOffertsAuLancement\(\)/.test(signup), `${datesSignup} endroit(s)`)
   verifier("🔴 l'inscription n'écrit jamais la date technique de facturation",
     !/libelleFinEssaiLancement\(/.test(signup))
   verifier("et ne chiffre pas non plus le total avec l'avance",
     !/joursOfferts\(\)/.test(signup),
     'un seul chiffre partout : 100')
-  const compteRegime = (signup.match(/estRegimeLancement\(\)/g) || []).length
-  verifier("les trois blocs de l'inscription basculent avec le régime",
-    compteRegime >= 3,
-    `${compteRegime} bloc(s) : bandeau, récapitulatif et pastille de formule`)
+  // ✅ 17/12 : le cadeau s'éteint seul le 1er mars, au bandeau (`avantDebutCompte`)
+  // comme dans l'encart et le récapitulatif (`phraseCadeau` rend null).
+  verifier("le bandeau de l'inscription bascule avec le début du compte",
+    /avantDebutCompte\(\)/.test(signup) && !/estRegimeLancement\(\)/.test(signup),
+    'le cadeau de lancement doit disparaître seul le 1er mars')
 }
 
 // ═══ 4. LES CGU, TEXTE CONTRACTUEL ═══════════════════════════════════════
@@ -745,50 +729,29 @@ function sansCommentaires(src) {
   // ⚠️ LE POINT QUI COMPTE : les prix balisés doivent être ceux des cartes
   // affichées. Un prix recopié dérive au premier changement de tarif, et
   // Google se met alors à annoncer un tarif que la page ne pratique plus.
+  // ✅ REPOINTÉ LE 17/12 (offre unique) : UNE offre balisée, Yoppaa Pro, à 0 €.
+  // Le prix du mois au-delà est conditionnel : il vit dans la description,
+  // jamais dans un `priceSpecification` mensuel qui ferait lire un abonnement.
   const offres = parType.Service?.hasOfferCatalog?.itemListElement || []
-  verifier('les trois formules sont balisées', offres.length === 3, `${offres.length} trouvée(s)`)
-  for (const plan of ['exister', 'communiquer', 'vendre']) {
-    const attendu = getPrixPlan(plan).mensuel.toFixed(2)
-    const offre = offres.find(o => o['@id'].endsWith(`#offre-${plan}`))
-    verifier(`le prix balisé de ${plan} est celui de lib/plans`,
-      offre?.price === attendu, `balisé ${offre?.price}, réel ${attendu}`)
-    verifier(`${plan} déclare sa périodicité mensuelle`,
-      offre?.priceSpecification?.unitCode === 'MON',
-      'sans elle, Google lit un prix d\'achat unique et non un abonnement')
-    verifier(`${plan} déclare que le prix est hors TVA`,
-      offre?.valueAddedTaxIncluded === false)
-    verifier(`${plan} est en euros`, offre?.priceCurrency === 'EUR')
-  }
+  verifier('une seule offre est balisée', offres.length === 1, `${offres.length} trouvée(s)`)
+  const pro = offres[0]
+  verifier('elle porte le nom de l’offre', pro?.name === NOM_OFFRE, pro?.name)
+  verifier('son prix balisé est 0 €, en euros, hors TVA',
+    pro?.price === '0.00' && pro?.priceCurrency === 'EUR' && pro?.valueAddedTaxIncluded === false)
+  verifier('elle ne déclare aucun abonnement mensuel',
+    pro?.priceSpecification === undefined && pro?.priceValidUntil === undefined)
+  verifier('sa description dit la règle, lue dans lib/offre.js',
+    pro?.description?.includes(phraseRegle()), pro?.description)
 
-  // La gratuité de lancement doit apparaître sur les formules PAYANTES
-  // uniquement : la baliser sur Exister, déjà gratuite, serait absurde.
-  const payantes = offres.filter(o => parseFloat(o.price) > 0)
-  for (const o of payantes) {
-    // ⚠️ REPOINTÉE LE 17/12 : le dernier jour offert est le 28 février, lu
-    // dans la règle et non recopié.
-    verifier(`${o.name} annonce la gratuité de lancement`,
-      o.description.includes(`${libelleDernierJourGratuit()} inclus`), o.description)
-    // ⚠️ `priceValidUntil` NE DOIT PAS être posé ici. Je l'y avais mis pour
-    // exprimer la fin de la gratuité : contresens. Ce champ dit quand LE PRIX
-    // ANNONCÉ expire, or 19,90 €/mois n'expire pas le 9 janvier, il commence.
-    // Google aurait affiché une expiration de tarif inexistante.
-    verifier(`${o.name} ne prétend pas que son prix expire`,
-      o.priceValidUntil === undefined,
-      'le prix mensuel ne cesse pas à la fin de l\'essai, il démarre')
-  }
-  const gratuite = offres.find(o => parseFloat(o.price) === 0)
-  verifier("la formule gratuite ne parle pas d'une gratuité de lancement",
-    !/8 janvier/.test(gratuite?.description || ''),
-    'elle est déjà gratuite à vie, l\'offre n\'a aucun sens pour elle')
-
-  // Hors régime de lancement, plus aucune mention : le balisage doit se
-  // périmer tout seul, comme le reste.
+  // Le cadeau de lancement : dit avant le 1er mars, et lui seul se périme.
+  const avant = jsonLdLanding(new Date('2027-01-15T10:00:00+01:00'))
+  const offreAvant = avant['@graph'].find(n => n['@type'] === 'Service').hasOfferCatalog.itemListElement[0]
+  verifier('avant le 1er mars, le balisage annonce le cadeau de lancement',
+    offreAvant.description.includes(`${libelleDernierJourGratuit()}, tout est offert`), offreAvant.description)
   const plusTard = jsonLdLanding(new Date('2027-06-01T10:00:00+02:00'))
-  const offresTard = plusTard['@graph'].find(n => n['@type'] === 'Service').hasOfferCatalog.itemListElement
-  verifier("passé la gratuité, le balisage ne la promet plus",
-    !offresTard.some(o => /8 janvier 2027/.test(o.description)))
-  verifier('et ne borne plus la validité des prix',
-    !offresTard.some(o => o.priceValidUntil))
+  const offreTard = plusTard['@graph'].find(n => n['@type'] === 'Service').hasOfferCatalog.itemListElement[0]
+  verifier("passé le 28 février, le balisage ne promet plus le cadeau",
+    !/tout est offert/.test(offreTard.description) && offreTard.description.includes(phraseRegle()))
 
   // La sérialisation. Deux façons de tout casser d'un coup.
   const texte = jsonLdLandingString(new Date('2026-08-20T10:00:00+02:00'))
@@ -905,13 +868,18 @@ function sansCommentaires(src) {
   // « gratuit jusqu'au 28 février » pendant le régime, « 30 jours » après), et
   // le compteur monte vers le JOUR du dernier jour offert, puis vers 30.
   const texteEssai = reveal.slice(reveal.indexOf('function TexteEssai('), reveal.indexOf('function CompteurJours('))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : le bouton dit le cadeau tant qu'il
+  // court (`avantDebutCompte`), puis « c'est gratuit » ; le compteur monte vers
+  // le jour du dernier jour offert, puis vers le seuil.
   verifier("le bouton du hero porte l'offre, lue dans la règle",
     /<TexteEssai\/>/.test(hero)
-      && /estRegimeLancement\(\)/.test(texteEssai)
+      && /avantDebutCompte\(\)/.test(texteEssai)
       && /libelleDernierJourGratuit\(/.test(texteEssai)
-      && /\{ESSAI_JOURS_MINIMUM\}&nbsp;jours/.test(texteEssai))
+      && /c&rsquo;est gratuit/.test(texteEssai))
+  verifier("le hero dit l'offre chiffrée, lue dans lib/offre.js",
+    /\{SEUIL_GRATUIT_MOIS\} commandes, rendez-vous ou\s+réservations par mois/.test(hero) && /\{prixAuDela\(\)\}/.test(hero))
   verifier("l'offre a sa section, et son compteur est MONTÉ",
-    /function CompteurJours\(/.test(reveal) && /<CompteurJours cible=\{estRegimeLancement\(\)/.test(reveal),
+    /function CompteurJours\(/.test(reveal) && /<CompteurJours cible=\{avantDebutCompte\(\)/.test(reveal),
     'un composant jamais monté est du code mort qui a l\'air vivant')
   // ⚠️ AU REPOS, LE COMPTEUR AFFICHE LE NOMBRE : il part de la cible, et ne
   // descend à zéro que pour monter sous les yeux de qui le regarde.
@@ -1053,13 +1021,14 @@ function sansCommentaires(src) {
   // dans le fichier et restait verte alors que l'addition avait disparu du
   // bloc. Mesurée par mutation : MUETTE.
   // ⚠️ REPOINTÉE LE 14/10 : le bloc de l'offre est la section 7 de la v2.
-  const encart = sansCommentaires(brut.slice(brut.indexOf('7. L\'OFFRE ET LES FORMULES'),
+  // ⚠️ REPOINTÉE LE 17/12 : la section 7 s'appelle « L'OFFRE : YOPPAA PRO ».
+  const encart = sansCommentaires(brut.slice(brut.indexOf('7. L\'OFFRE : YOPPAA PRO'),
     brut.indexOf('8. CE QUE ÇA T\'ENGAGE')))
   verifier("le bloc de l'offre est bien découpé", encart.length > 800 && encart.length < 12000, `${encart.length} caractères`)
   // ⚠️ REPOINTÉE LE 17/12 : le grand chiffre est le jour du dernier jour
   // offert pendant le régime, puis les 30 jours ; les deux lus dans la règle.
   verifier("le bloc pose le chiffre de l'offre, lu dans la règle",
-    /<CompteurJours cible=\{estRegimeLancement\(\)[\s\S]*?libelleDernierJourGratuit\([\s\S]*?ESSAI_JOURS_MINIMUM\}\/>/.test(encart))
+    /<CompteurJours cible=\{avantDebutCompte\(\)[\s\S]*?libelleDernierJourGratuit\([\s\S]*?SEUIL_GRATUIT_MOIS\}\/>/.test(encart))
 
   // ⚠️ UN SEUL CHIFFRE SUR TOUTE LA PAGE (décision Alex, 20/08) :
   // « je ne veux pas qu'on annonce un chiffre en plus des 100 jours, tu es là
@@ -1078,17 +1047,20 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 17/12 : pendant le régime, tout est offert dès
   // l'inscription, quelle que soit la formule ; ensuite, 30 jours sur Vendre
   // dès la validation du dossier.
-  verifier("le bloc dit d'où partent les jours, et pour qui",
-    /Jusque-là, tout est offert, dès ton inscription\./.test(encart)
-      && /quelle que soit ta formule/.test(encart)
-      && /jours offerts sur Vendre, dès la validation de ton dossier\./.test(encart))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : le bloc dit le cadeau (sans limite
+  // jusqu'au 28 février), puis la règle qui dure (le seuil, le prix au-delà).
+  verifier("le bloc dit le cadeau, puis la règle qui dure",
+    /Jusque-là, tout est offert, sans limite\./.test(encart)
+      && /commandes, rendez-vous ou réservations par mois, gratuits\./.test(encart)
+      && /\{prixAuDela\(\)\} pour le mois/.test(encart))
   verifier("et qu'aucune carte n'est demandée",
-    /sans carte de paiement/.test(encart))
+    /Sans carte de paiement/i.test(encart))
   // ✅ ALEX, 14/10 : « abonnement » fait penser à engagement. Le bloc dit
   // qu'on part quand on veut et que la page RESTE, ce que le webhook fait
   // (`customer.subscription.deleted` → Exister).
+  // ✅ 17/12 : il n'y a même plus d'abonnement ; rien n'enferme, et la page reste.
   verifier("le bloc dit qu'on part sans préavis et que la page reste",
-    /l&rsquo;abonnement n&rsquo;enferme personne/.test(encart) && /sans préavis/.test(encart) && /ta page\s+reste en ligne/.test(encart))
+    /rien ne t&rsquo;enferme/.test(encart) && /pas de préavis/.test(encart) && /ta page reste en ligne/.test(encart))
   verifier('et signe « Yopper un jour, Yopper toujours »',
     /Yopper un jour, Yopper toujours\./.test(encart))
   {
@@ -1153,8 +1125,10 @@ function sansCommentaires(src) {
   verifier('elle ne dépasse jamais cent', pApres <= 100 && pVeille <= 100)
   verifier('elle avance assez pour se voir bouger d\'un jour à l\'autre',
     pVeille - pMilieu >= 30, `${pVeille - pMilieu} points sur le dernier mois`)
+  // ⚠️ REPOINTÉE LE 17/12 : « seuil » désigne désormais celui de l'offre ;
+  // l'ancien seuil de déblocage se dit « nombre de commerces à atteindre ».
   verifier('et le dit sans ambiguïté sur ce qui a disparu',
-    /pas de seuil à atteindre/.test(reveal))
+    /pas de nombre de commerces à atteindre/.test(reveal))
 
   // c ter) LA FENÊTRE « TRIBU » (demandée par Alex le 20/08).
   // Elle répond aux trois objections d'un commerçant qui hésite. Écrite mais
@@ -1170,8 +1144,10 @@ function sansCommentaires(src) {
     !/function FenetreTribu|<FenetreTribu[\s/>]/.test(reveal))
   verifier("ses réponses vivent dans la page : rien n'engage",
     /Ce que ça t&rsquo;engage/.test(reveal) && /Tu pars quand tu veux, sans préavis\./.test(reveal))
-  verifier("et Exister reste gratuit à vie, dit en toutes lettres",
-    /Ta page reste gratuite à vie|ta page reste gratuite à vie/.test(reveal),
+  // ✅ REPOINTÉE LE 17/12 : plus de formule Exister ; la réponse à « et si je
+  // veux juste rester visible » est la page qui reste, gratuitement, à vie.
+  verifier("et la page reste en ligne gratuitement, dit en toutes lettres",
+    /ta page reste en ligne\. Gratuitement\. À vie\./.test(reveal),
     "c'est la réponse à « et si je veux juste rester visible »")
   verifier("la page n'utilise aucun flou, qui gèle le défilement iPhone",
     !/blur\(/.test(reveal))
@@ -1264,12 +1240,14 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 17/12 : la page dit tantôt la DATE (régime de lancement),
   // tantôt la DURÉE (après le 31 janvier) ; les deux restent calculées, et
   // aucune n'est écrite en dur dans le texte.
-  const blocsJours = reveal.split('{ESSAI_JOURS_MINIMUM}&nbsp;jours').length - 1
+  // ⚠️ REPOINTÉE LE 17/12 (offre unique) : la page dit la DATE du cadeau et le
+  // SEUIL de l'offre ; les deux restent calculés, jamais écrits en dur.
+  const blocsSeuil = reveal.split('{SEUIL_GRATUIT_MOIS}').length - 1
   const blocsDate = reveal.split('libelleDernierJourGratuit(').length - 1
   const texteVisible = sansCommentaires(reveal)
-  verifier('les jours et la date de l’offre restent calculés partout où ils sont dits',
-    blocsJours >= 3 && blocsDate >= 4 && !/28 février|30&nbsp;jours|30 jours offerts/.test(texteVisible),
-    `${blocsJours} durée(s), ${blocsDate} date(s)`)
+  verifier('le seuil et la date de l’offre restent calculés partout où ils sont dits',
+    blocsSeuil >= 6 && blocsDate >= 4 && !/28 février|\b60 commandes|39\s*€|30 jours offerts/.test(texteVisible),
+    `${blocsSeuil} seuil(s), ${blocsDate} date(s)`)
 
   // ⚠️ UN SEUL GESTE PAR PUBLIC (Alex, 26/08 : « le commerçant ne sait pas où
   // il doit s'inscrire »). Le formulaire de préinscription proposait EN PLUS

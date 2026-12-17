@@ -53,58 +53,35 @@ const commerce = (plan, extra = {}) => ({
 // 1. LE VERDICT LUI-MÊME
 // ═══════════════════════════════════════════════════════════════════════════
 
-// ⚠️ APRÈS L'ESSAI : le forfait choisi fait seul la loi.
-verifier('Exister n\'ouvre pas la commande',
-  !forfaitOuvre(commerce('exister'), 'commande', APRES_ESSAI))
-verifier('Communiquer non plus',
-  !forfaitOuvre(commerce('communiquer'), 'commande', APRES_ESSAI))
-verifier('Vendre ouvre la commande',
-  forfaitOuvre(commerce('vendre'), 'commande', APRES_ESSAI))
-verifier('Communiquer ouvre la fidélité comptoir',
-  forfaitOuvre(commerce('communiquer'), 'fidelite', APRES_ESSAI))
-// ⚠️ LE CRÉDIT AUTOMATIQUE RESTE VENDRE, la fidélité comptoir non : deux clés
-// différentes, et les confondre offrirait le transactionnel à Communiquer.
-verifier('mais pas le crédit automatique',
-  !forfaitOuvre(commerce('communiquer'), 'fidelite_auto', APRES_ESSAI))
-
-// 🔴 PENDANT L'ESSAI, TOUT S'OUVRE. C'est la promesse faite au commerçant sur
-// son tableau de bord ; une garde serveur qui l'ignorerait lui refuserait ce
-// que son propre écran vient de lui ouvrir, sans un mot d'explication.
+// ✅ REPOINTÉ LE 17/12 (offre unique, Alex) : tout est inclus pour tous. La
+// garde serveur n'a plus de forfait à refuser : quel que soit l'ancien
+// forfait écrit en base, avant ou après le 28 février, elle OUVRE. Elle reste
+// en place (une seule porte, `planEffectif`) et continue de refuser ce qui
+// n'existe pas, et un commerçant absent.
+for (const plan of ['exister', 'communiquer', 'vendre']) {
+  verifier(`un ancien ${plan} a la commande, avant comme après le 28 février`,
+    forfaitOuvre(commerce(plan), 'commande', PENDANT_ESSAI) && forfaitOuvre(commerce(plan), 'commande', APRES_ESSAI))
+  verifier(`et le crédit automatique de la fidélité (ancien ${plan})`,
+    forfaitOuvre(commerce(plan), 'fidelite_auto', APRES_ESSAI))
+}
 const enEssai = commerce('exister', { essai_plan: 'vendre' })
-verifier('un Exister EN ESSAI de Vendre peut créer une commande',
-  forfaitOuvre(enEssai, 'commande', PENDANT_ESSAI))
-verifier('et prendre des rendez-vous',
-  forfaitOuvre(enEssai, 'rdv', PENDANT_ESSAI))
-// ⚠️ ET L'ESSAI SE REFERME. Le 9 janvier, ce qui n'a pas été payé se ferme.
-verifier('mais plus une fois l\'essai terminé',
-  !forfaitOuvre(enEssai, 'commande', APRES_ESSAI))
-// ⚠️ L'ESSAI NE SE PROPOSE PAS TOUT SEUL : sans `essai_plan`, rien n'est ouvert
-// même pendant la période. Il se DEMANDE, il ne s'impose pas.
-verifier('sans essai demandé, rien ne s\'ouvre pendant la période',
-  !forfaitOuvre(commerce('exister'), 'commande', PENDANT_ESSAI))
-
-// ⚠️ FAIL-CLOSED SUR UNE DATE MANQUANTE. Un commerçant privé de son essai
-// téléphone dans l'heure ; un commerçant qui garde tout gratuit après le
-// 9 janvier ne dit rien et coûte des euros tous les mois.
-verifier('sans date d\'inscription, l\'essai est éteint',
-  !forfaitOuvre({ id: 'c', plan: 'exister', essai_plan: 'vendre' }, 'commande', PENDANT_ESSAI))
+verifier('un ancien essai ne change rien, avant comme après',
+  forfaitOuvre(enEssai, 'commande', PENDANT_ESSAI) && forfaitOuvre(enEssai, 'rdv', APRES_ESSAI))
+verifier('sans date d\'inscription non plus : rien ne dépend plus d\'un essai',
+  forfaitOuvre({ id: 'c', plan: 'exister', essai_plan: 'vendre' }, 'commande', PENDANT_ESSAI))
 // ⚠️ ET PAS DE COMMERÇANT = PAS DE PASSE-DROIT.
 verifier('un commerçant absent est refusé', !forfaitOuvre(null, 'commande'))
 verifier('et le refus est explicite', verdictForfait(null, 'commande').code === 'commercant_inconnu')
 
-// Le refus doit être UTILISABLE.
+// Le refus reste UTILISABLE, pour ce qui n'existe pas.
 {
-  const v = verdictForfait(commerce('exister'), 'commande', APRES_ESSAI)
-  // ⚠️ 403 ET PAS 401 : le commerçant est bien authentifié, c'est un droit
-  // qu'il n'a pas. Les confondre ferait déconnecter l'écran en boucle.
+  const v = verdictForfait(commerce('vendre'), 'n_importe_quoi', APRES_ESSAI)
+  // ⚠️ 403 ET PAS 401 : le commerçant est bien authentifié.
   verifier('le refus est un 403', v.statut === 403)
   verifier('il porte un code lisible', v.code === 'forfait_insuffisant')
-  // ⚠️ IL NOMME LE FORFAIT MANQUANT. Un refus qui dit seulement « non » envoie
-  // le commerçant au téléphone, et il a raison d'appeler.
-  verifier('il nomme le forfait qui ouvrirait', v.plan_requis === 'vendre')
-  verifier('et sa phrase le dit en toutes lettres', /Vendre/.test(v.message))
-  // ⚠️ ET IL DIT LE GESTE, pas seulement le manque.
-  verifier('la phrase dit quoi faire', /essayer|tableau de bord/i.test(v.message))
+  verifier('il ne nomme aucun forfait quand aucun n’ouvre', v.plan_requis === null)
+  verifier('et sa phrase le dit sans inventer de formule',
+    /pas disponible pour ton commerce/.test(v.message) && !/Vendre|Communiquer|Exister/.test(v.message))
 }
 verifier('le premier forfait qui ouvre la commande est Vendre',
   premierPlanQuiOuvre('commande') === 'vendre')
@@ -391,24 +368,26 @@ for (const r of ROUTES) {
   const pastilles = (c, m) => getPillsStatut(c, { maintenant: m }).map(p => p.key)
   verifier('🔴 la fiche d’un commerçant en essai montre ses bons cadeaux',
     pastilles(enEssai, PENDANT_ESSAI).includes('bons'))
-  verifier('et ne les montre plus une fois l’essai terminé',
-    !pastilles(enEssai, APRES_ESSAI).includes('bons'))
-  verifier('sans essai demandé, la pastille reste absente',
-    !pastilles({ ...enEssai, essai_plan: null }, PENDANT_ESSAI).includes('bons'))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : plus rien ne se referme le 28 février,
+  // et l'essai ne décide plus rien : c'est l'interrupteur qui montre la pastille.
+  verifier('et les montre encore après le 28 février',
+    pastilles(enEssai, APRES_ESSAI).includes('bons'))
+  verifier('sans essai demandé aussi, dès que l’interrupteur est allumé',
+    pastilles({ ...enEssai, essai_plan: null }, PENDANT_ESSAI).includes('bons'))
 
   // ⚠️ REPOINTÉE LE 15/10 : le second argument est un objet d'options. Passer
   // la date nue la ferait IGNORER (la règle compterait à partir d'aujourd'hui)
   // et la commande exige sa preuve, `commandeRealisable`.
   verifier('🔴 Google apprend qu’un commerçant en essai prend des commandes',
     actionCommerce(enEssai, { commandeRealisable: true, maintenant: PENDANT_ESSAI })?.type === 'commander')
-  verifier('et ne le déclare plus après l’essai',
-    actionCommerce(enEssai, { commandeRealisable: true, maintenant: APRES_ESSAI }) === null)
+  verifier('et le déclare encore après le 28 février (offre unique)',
+    actionCommerce(enEssai, { commandeRealisable: true, maintenant: APRES_ESSAI })?.type === 'commander')
 
   const mettet = new Set(['5640'])
   verifier('🔴 le deal d’un commerçant en essai entre dans le Good Morning',
     commercantEligibleDeal(enEssai, mettet, PENDANT_ESSAI))
-  verifier('et en sort après l’essai',
-    !commercantEligibleDeal(enEssai, mettet, APRES_ESSAI))
+  verifier('et y reste après le 28 février (offre unique)',
+    commercantEligibleDeal(enEssai, mettet, APRES_ESSAI))
 
   // ─── Ce qui se lit ────────────────────────────────────────────────────────
   //
@@ -525,16 +504,18 @@ for (const r of ROUTES) {
   const essaiVendre = commerce('exister', { essai_plan: 'vendre' })
   verifier('🔴 un Exister en essai de Vendre écrit au volume de Communiquer',
     planIa(essaiVendre, PENDANT_ESSAI) === 'communiquer')
-  verifier('et retombe sur Exister une fois l’essai terminé',
-    planIa(essaiVendre, APRES_ESSAI) === 'exister')
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : l'IA est incluse pour tous, au moins
+  // au volume de Communiquer (Haiku), jusqu'aux quotas de l'étape 7.
+  verifier('et y reste après le 28 février',
+    planIa(essaiVendre, APRES_ESSAI) === 'communiquer')
   verifier('un Exister en essai de Communiquer aussi',
     planIa(commerce('exister', { essai_plan: 'communiquer' }), PENDANT_ESSAI) === 'communiquer')
   verifier('⚠️ un Communiquer en essai de Vendre ne monte pas à Vendre',
     planIa(commerce('communiquer', { essai_plan: 'vendre' }), PENDANT_ESSAI) === 'communiquer')
   verifier('⚠️ celui qui PAIE Vendre garde son volume',
     planIa(commerce('vendre'), PENDANT_ESSAI) === 'vendre')
-  verifier('sans essai demandé, rien ne monte',
-    planIa(commerce('exister'), PENDANT_ESSAI) === 'exister')
+  verifier('sans essai demandé aussi, un ancien Exister écrit au volume de Communiquer',
+    planIa(commerce('exister'), PENDANT_ESSAI) === 'communiquer')
   verifier('et l’ancien nom `full` reste Vendre',
     planIa(commerce('full'), APRES_ESSAI) === 'vendre')
 

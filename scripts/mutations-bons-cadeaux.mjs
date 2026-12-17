@@ -723,11 +723,6 @@ const MUTATIONS = [
   // la carte au comptoir arrive dès Communiquer. `verif:ancres` a signalé la
   // péremption le jour même, ce qui est exactement son travail : une ancre qui
   // ne trouve plus sa cible ne mesure rien, et ne le dit pas toute seule.
-  { nom: '🔴 le signup regèle le mot dans la liste des fonctions',
-    banc: 'verif:bons', fichier: 'app/signup/page.js',
-    de: '`${libelleBon(categorie, { pluriel: true, majuscule: true })} à offrir, et export comptable`,',
-    vers: "'Bons cadeaux à offrir, et export comptable'," },
-
   // ⚠️ ET LA FRONTIÈRE DANS L'AUTRE SENS : l'export part chez un comptable,
   // il ne doit PAS suivre le métier. Une garde qui ne tient qu'un bord laisse
   // passer la sur-correction, et c'est le défaut que j'ai commis trois fois.

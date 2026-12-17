@@ -25,6 +25,24 @@ const BANC = 'verif:bord'
 const MODULE = 'app/dashboard/ConfigDashboard.js'
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : l’ancien abonné ne lit plus que son essai se clôture sans frais",
+    fichier: 'app/dashboard/ConfigDashboard.js',
+    de: "Il sera <strong style={{ color: T.ink }}>clôturé sans aucun frais</strong>",
+    vers: "Il sera <strong style={{ color: T.ink }}>clôturé</strong>" },
+  { nom: "🔴 OFFRE UNIQUE : le cadeau de lancement ne s’éteint plus le 1er mars",
+    fichier: 'app/dashboard/ConfigDashboard.js',
+    de: "  const cadeau = avantDebutCompte()",
+    vers: "  const cadeau = true" },
+  { nom: "🔴 OFFRE UNIQUE : le montant TTC est recopié à la main",
+    fichier: 'app/dashboard/ConfigDashboard.js',
+    de: "  const prixTtcAuDela = prixTTC(PRIX_MOIS_AU_DELA_HTVA)",
+    vers: "  const prixTtcAuDela = 47.19" },
+  { nom: "🔴 OFFRE UNIQUE : la page d’abonnement renvoie à l’accueil du tableau de bord",
+    fichier: 'app/dashboard/abonnement/page.js',
+    de: "  redirect('/dashboard?onglet=config&config=compte')",
+    vers: "  redirect('/dashboard')" },
+
   // ─── 22/09 : LE MODE ADMIN ETAIT A MOITIE FONCTIONNEL ───────────────────
   //
   // 🔴 Alex a essaye d enregistrer des coordonnees depuis son acces admin, sur
@@ -209,41 +227,11 @@ const MUTATIONS = [
   // 🔴 LES CARTES DISPARAISSAIENT DES QU ON ETAIT ABONNE, et c etait le SEUL
   // endroit du produit qui dit ce que chaque formule contient. Pour monter en
   // gamme, il fallait deja savoir ce qu on montait chercher.
-  { nom: '🔴 les formules se referment des la premiere souscription',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '        {!isExempt && (',
-    vers: '        {!hasActiveSub && !isExempt && (',
-    garde: 'les formules restent lisibles quand on est abonné' },
-
   // 🔴 ET C EST UNE QUESTION D ARGENT : proposer « souscrire » a un abonne lui
   // creerait un SECOND abonnement. Un changement de formule passe par le
   // portail, qui sait faire le prorata.
-  { nom: '🔴 un abonne peut souscrire une deuxieme fois',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '          onClick={abonne ? onPortail : onClick}',
-    vers: '          onClick={onClick}',
-    garde: 'un abonné est envoyé au portail, pas vers une seconde souscription' },
-
-  { nom: '🔴 la carte de sa propre formule lui propose d y souscrire',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '      {actuelle ? (',
-    vers: '      {false ? (',
-    garde: 'et la carte de sa propre formule ne lui propose rien' },
-
   // ⚠️ TROIS DEPUIS LE 22/09, la gratuite ayant rejoint les deux payantes.
-  { nom: '🔴 une seule des trois cartes se reconnait',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "                actuelle={plan === 'vendre'}",
-    vers: '                actuelle={false}',
-    garde: 'les trois formules savent si elles sont la sienne' },
-
   // ─── 22/09 : LE RETOUR RAMENE LA D OU L ON VIENT ────────────────────────
-  { nom: '🔴 le retour repose le commercant a l entree du tableau de bord',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '        <a href="/dashboard?onglet=config&config=compte"',
-    vers: '        <a href="/dashboard"',
-    garde: 'le retour ramène à l’onglet « Mon compte »' },
-
   // 🔴 ET L ADRESSE DOIT ETRE ACCEPTEE, SINON ELLE REPLIE SUR LE DEFAUT EN
   // SILENCE. « compte » manquait a la liste depuis la creation de l onglet.
   { nom: '🔴 l adresse ?config=compte redevient invalide',
@@ -255,12 +243,6 @@ const MUTATIONS = [
     garde: 'l’adresse ?config=compte est acceptée par le tableau de bord' },
 
   // ⚠️ ET LA LANGUE DU PRODUIT. Tout Yoppaa tutoie.
-  { nom: '⚠️ la page d abonnement se remet a vouvoyer',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: 'Ta formule, tes paiements et tes factures.',
-    vers: 'Gérez votre formule, vos paiements et vos factures.',
-    garde: 'la page d’abonnement ne vouvoie plus' },
-
 
   // ─── 22/09 : LA DEGUSTATION EXISTE DANS CET ECRAN ───────────────────────
   //
@@ -269,54 +251,19 @@ const MUTATIONS = [
   // de lancement ne passe pas par Stripe : elle vit dans `essai_plan` et dans
   // la date d inscription. Le bandeau du haut l annoncait, l onglet juste en
   // dessous l ignorait.
-  { nom: '🔴 LE DEFAUT D ALEX : l ecran redevient aveugle a la degustation',
-    de: '  const degustation = planEnEssai(commercant)',
-    vers: '  const degustation = null',
-    garde: 'l’écran du compte connaît la dégustation, pas seulement Stripe' },
-
   // ⚠️ SA DATE, PAS CELLE DE TOUT LE MONDE. `finEssai` rend le MAX entre
   // l inscription + 30 jours et le 9 janvier : qui s inscrit en decembre a plus
   // que les autres. `libelleDernierJourGratuit()` ne prend aucun commercant en
   // argument, c est donc une constante.
-  { nom: '🔴 la date de degustation redevient la meme pour tout le monde',
-    de: '  const finDeg = dateLongue(dernierJourGratuit(commercant?.created_at))',
-    vers: '  const finDeg = libelleDernierJourGratuit()',
-    garde: 'et la date affichée est celle de CE commerçant' },
-
   // 🔴 UN JOUR DE TROP SUR UNE PROMESSE DE GRATUITE. `finDegustation` rend
   // l INSTANT DE FACTURATION : l afficher suivi de « inclus » promet une
   // journee de plus que la regle. C est la premiere version de cet ecran, et
   // c est Alex qui l a vue, en lisant la regle plutot que le code.
-  { nom: '🔴 la date affichee redevient celle de la premiere facture',
-    de: '  const finDeg = dateLongue(dernierJourGratuit(commercant?.created_at))',
-    vers: '  const finDeg = dateLongue(finDegustation(commercant?.created_at))',
-    garde: 'l’écran ne confond pas le dernier jour offert et la facturation' },
-
-  { nom: '🔴 la degustation annonce une date sans dire ce qu elle change',
-    de: 'tu perds les fonctions de {getPlanLabel(degustation)}',
-    vers: 'tu continues comme avant',
-    garde: 'la dégustation dit ce qu’il advient ensuite' },
-
   // ─── 22/09 : LA FORMULE OUVERTE DEPUIS L ADMINISTRATION ─────────────────
   //
   // 🔴 LE CAS VU CHEZ UN COMMERCANT REEL. L ecran annoncait « 49,90 € HTVA par
   // mois » ET « tu n as pas encore d abonnement payant », dans la meme carte.
   // Les deux phrases sont vraies separement et se contredisent ensemble.
-  { nom: '🔴 l ecran ne reconnait plus la formule ouverte sans abonnement',
-    de: "  const ouvertSansFacture = !exempt && !abonne && plan !== 'exister' && !degustation",
-    vers: '  const ouvertSansFacture = false',
-    garde: 'et il le déduit de l’absence d’abonnement, pas d’un drapeau' },
-
-  { nom: '🔴 le tarif se represente comme un prelevement en cours',
-    de: "            <Ligne quoi={ouvertSansFacture ? 'Le tarif de cette formule' : 'Ce que ça coûte'} fort valeur={",
-    vers: "            <Ligne quoi=\"Ce que ça coûte\" fort valeur={",
-    garde: 'le tarif ne se présente pas comme un prélèvement en cours' },
-
-  { nom: '🔴 l ecran cesse de dire que rien n est facture',
-    de: 'rien ne t’est facturé aujourd’hui',
-    vers: 'ta formule est active',
-    garde: 'et l’écran dit clairement que rien n’est facturé' },
-
 
   // ─── 22/09 : L ECRAN NE REPOND PAS A LA PLACE DU DOSSIER QU IL N A PAS ───
   //
@@ -324,18 +271,6 @@ const MUTATIONS = [
   // ses valeurs sont des replis : avec un dossier absent elles s alignent sur
   // le cas gratuit, et l ecran ANNONCE une formule au lieu d avouer qu il ne
   // sait pas. Un ecran vide se remarque ; un ecran faux se croit.
-  { nom: '🔴 la garde de chargement saute : l ecran redevine « Exister, gratuit a vie »',
-    de: '  if (!commercant) return <DossierAbsent illisible={illisible} quoi="ta formule et tes paiements" />',
-    vers: '  if (false) return <DossierAbsent illisible={illisible} quoi="ta formule et tes paiements" />',
-    garde: 'l’écran du compte refuse de deviner une formule sans dossier' },
-
-  { nom: '🔴 le chargement et la panne redonnent le meme ecran',
-    // REPOINTÉE LE 17/10 : la signature porte aussi `onRevenir` (revenir à sa
-    // formule pendant l'essai).
-    de: 'function TabMonCompte({ commercant, toast, onSaved = null, illisible = false, onRevenir = null }) {',
-    vers: 'function TabMonCompte({ commercant, toast, onSaved = null, onRevenir = null }) {\n  const illisible = false',
-    garde: 'et il distingue le chargement de la panne' },
-
   // ─── 22/09 : UN RECHARGEMENT RATE N EFFACE PAS LE COMMERCANT ────────────
   //
   // 🔴 `setCommercant(data)` ETAIT APPELE SANS CONDITION, et l `error` n etait
@@ -370,37 +305,8 @@ const MUTATIONS = [
   // COMMERCANT EN RETARD DE PAIEMENT. Et c est l ecran ou nos propres emails
   // de relance l envoient : il lisait « ton paiement a echoue », cliquait, et
   // trouvait un badge vert.
-  { nom: '🔴 LE DEFAUT D ORIGINE : le badge vert reprend le retard de paiement',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '            {hasActiveSub && !enRetard && (',
-    vers: '            {hasActiveSub && (',
-    garde: 'le badge vert exclut le retard de paiement' },
-
-  { nom: '🔴 le badge rouge disparait : le statut est connu, rien ne le montre',
-    fichier: 'app/dashboard/abonnement/page.js',
-    // ⚠️ « {enRetard && ( » VIT DEUX FOIS : le badge en tete de carte, puis le
-    // bandeau qui porte le geste. `replace` ne touche que la PREMIERE, donc
-    // cette mutation retire le BADGE et laisse le bandeau. C est exactement ce
-    // qu il faut mesurer, et c est ce qui a montre que la garde d origine
-    // etait trop faible : elle cherchait le motif, qui survivait dans l autre.
-    de: '            {!isExempt && enRetard && (',
-    vers: '            {false && (',
-    garde: 'le retard a son propre badge' },
-
-  { nom: '🔴 la page ne sait plus ce qu est un retard de paiement',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "  const enRetard = commercant.subscription_status === 'past_due'",
-    vers: '  const enRetard = false',
-    garde: 'la page d’abonnement connaît le retard de paiement' },
-
   // 🔴 LE GESTE, PAS SEULEMENT LE CONSTAT. Le mail promet « Mettre a jour mes
   // informations de paiement » : la page doit tenir cette promesse.
-  { nom: '🔴 le bandeau rouge constate sans dire quoi faire',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: 'Mets ton moyen de paiement à jour',
-    vers: 'Ton abonnement est suspendu',
-    garde: 'et il dit quoi faire' },
-
 
   // ─── LA PORTE, ET UNE SEULE ─────────────────────────────────────────────
   //
@@ -456,44 +362,14 @@ const MUTATIONS = [
     garde: 'et il lit l’onglet courant, pas la clé de montage' },
 
   // REPOINTÉES LE 17/10 : l'appel porte aussi `onRevenir`.
-  { nom: '🔴 l onglet existe mais n affiche plus rien',
-    de: "      {tab === 'compte' && <TabMonCompte commercant={commercant} toast={showToast} onSaved={rechargerCommercant} illisible={commercantIllisible} onRevenir={revenirASaFormule} />}",
-    vers: '' },
-
-  { nom: '🔴 le contenu se cache derriere le forfait, en plus de la barre',
-    de: "      {tab === 'compte' && <TabMonCompte commercant={commercant} toast={showToast} onSaved={rechargerCommercant} illisible={commercantIllisible} onRevenir={revenirASaFormule} />}",
-    vers: "      {tab === 'compte' && peut(commercant, 'export_comptable') && <TabMonCompte commercant={commercant} toast={showToast} />}" },
-
   // ─── CE QUE L ECRAN DIT ─────────────────────────────────────────────────
   // 🔴 LA LECON DE L OFFRE DE LANCEMENT : un texte qui devine sa date finit par
   // contredire la facture. La date affichee doit etre le miroir de Stripe.
-  { nom: '🔴 la date de fin d essai se calcule en local au lieu de venir de Stripe',
-    // REPOINTÉE LE 17/10 : la date reste celle de Stripe, lue comme dernier
-    // jour offert (`dernierJourAvant`, Alex : « 8 » et « 9 janvier »).
-    de: "  const finEssai = dateLongue(dernierJourAvant(commercant?.subscription_trial_end))",
-    vers: "  const finEssai = dateLongue(dernierJourAvant(commercant?.essai_demande_le))" },
-
-  { nom: '⚠️ le montant TVA comprise disparait : il ne voit plus ce qui sera debite',
-    de: "              prix?.mensuel ? `${euros(prix.mensuel)} HTVA par mois, soit ${euros(ttc)} TVA comprise` : 'Gratuit à vie'",
-    vers: "              prix?.mensuel ? `${euros(prix.mensuel)} HTVA par mois` : 'Gratuit à vie'" },
-
-  { nom: '🔴 le rappel du moyen de paiement ne se declenche plus jamais',
-    de: "  const rappelCarte = enEssai && joursAvantFin !== null && joursAvantFin <= 30",
-    vers: "  const rappelCarte = false" },
-
   // ⚠️ UN RAPPEL QUI ARRIVE LA VEILLE NE SERT A RIEN : il faut le temps de
   // sortir sa carte, et souvent d en parler a son comptable.
-  { nom: '⚠️ le rappel n arrive plus qu a la veille de la fin d essai',
-    de: "  const rappelCarte = enEssai && joursAvantFin !== null && joursAvantFin <= 30",
-    vers: "  const rappelCarte = enEssai && joursAvantFin !== null && joursAvantFin <= 1" },
-
   // 🔴 LE 200 QUI DIT NON. `postPro` rend la `Response` et ne leve pas sur un
   // code HTTP : lire le code sans lire le corps annonce une reussite sur un
   // refus, et le commercant attend un portail qui ne s ouvrira jamais.
-  { nom: '🔴 le portail ne lit plus le corps de la reponse, seulement le code',
-    de: "    if (!res.ok || !corps?.url) {",
-    vers: "    if (!res.ok) {" },
-
 
   // ─── 22/09 : LA FORMULE GRATUITE ETAIT ABSENTE DES FORMULES ─────────────
   //
@@ -501,61 +377,19 @@ const MUTATIONS = [
   // s appelait « Choisis ta formule » et n en montrait que deux, toutes les
   // deux payantes. Celui qui hesite ne lisait nulle part ce qu il GARDE s il
   // ne prend rien ; celui qui paie ne voyait pas ce qui lui reste s il arrete.
-  { nom: '🔴 LE DEFAUT D ORIGINE : la formule gratuite disparait de la page',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '                title="Exister"',
-    vers: '                title="Formule de base"',
-    garde: '🔴 la formule gratuite est sur la page des formules' },
-
   // ⚠️ ET LA CARTE GRATUITE SE RECONNAIT. Sans ca, un commercant deja en
   // Exister se verrait proposer de resilier un abonnement qu il n a pas.
-  { nom: '🔴 la carte gratuite ne sait plus si c est sa formule',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "                actuelle={plan === 'exister'}",
-    vers: '                actuelle={false}',
-    garde: 'les trois formules savent si elles sont la sienne' },
-
   // 🔴 LE PIEGE DU ZERO, ET IL SE VOIT A L ECRAN : `prixTTC` accepte le vrai 0
   // d Exister, comme il le doit. Sans le garde-fou, la carte annonce
   // « 0,00 € HTVA / mois » puis « soit 0,00 € TVA comprise ».
-  { nom: '🔴 la carte gratuite annonce une TVA sur zero',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '  const ttc = gratuite ? null : prixTTC(price)',
-    vers: '  const ttc = prixTTC(price)',
-    garde: 'la formule gratuite n’annonce pas une TVA sur zéro' },
-
-  { nom: '⚠️ le prix de la gratuite se dit en euros au lieu de mots',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "          {gratuite ? 'Gratuit' : euros(price)}",
-    vers: '          {euros(price)}',
-    garde: 'et son prix se dit en mots, pas en euros' },
-
   // 🔴 DESCENDRE EN EXISTER, C EST RESILIER. « Changer pour cette formule »
   // envoie un abonne au portail sans lui dire ce qu il va y faire.
-  { nom: '🔴 la resiliation reprend le libelle d un changement de formule',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "'Résilier mon abonnement'",
-    vers: "'Changer pour cette formule'",
-    garde: 'descendre en Exister s’appelle par son nom' },
-
   // ⚠️ ET LA LISTE NE VEND RIEN QU ELLE N A PAS : la matrice ferme `deals`,
   // `push_cibles_favoris`, `commande`, `rdv`, `paiement_ligne` et `fidelite`
   // en Exister. Promettre l un d eux vide Communiquer de son sens.
-  { nom: '🔴 la gratuite se met a promettre les deals et les push',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "                  'Favoris et signaux : le quartier te dit ce qu’il cherche',",
-    vers: "                  'Deals du jour et push à tes favoris',",
-    garde: 'la formule gratuite ne promet pas les deals' },
-
   // 🔴 UNE ACTU PAR SEMAINE, PAS UNE PAR JOUR. Le plafond vit dans le code
   // depuis le 01/07, decision d Alex contre la cannibalisation de Communiquer,
   // et deux ecrans du produit l annoncaient encore faux.
-  { nom: '🔴 la gratuite annonce une place quotidienne dans le Good Morning',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "                  'Une actu par semaine, publiée dans le Good Morning de ta commune',",
-    vers: "                  'Ta place chaque matin dans le Good Morning de ta commune',",
-    garde: 'et elle dit le plafond du Good Morning' },
-
 
   // ─── 22/09 : OU MET-IL SA CARTE ? ───────────────────────────────────────
   //
@@ -563,18 +397,8 @@ const MUTATIONS = [
   // paragraphe parlait de sa carte, le bouton s appelait « Gerer mon
   // abonnement », et le mot « carte » n apparaissait sur aucun bouton tant
   // qu il n etait pas a trente jours de sa premiere facture.
-  { nom: '🔴 le bouton du portail ne nomme plus la carte',
-    de: "              {portail ? 'Ouverture…' : 'Gérer ma carte et mes factures'}",
-    vers: "              {portail ? 'Ouverture…' : 'Gérer mon abonnement'}",
-    garde: 'le bouton du portail nomme la carte' },
-
   // ⚠️ ET CELUI QUI N A PAS ENCORE D ABONNEMENT APPREND CE QUI L ATTEND. Sans
   // cette phrase, l ecran constate qu il n a rien a gerer et s arrete la.
-  { nom: '⚠️ l ecran ne dit plus quand la carte sera demandee',
-    de: 'Quand tu prendras une formule, aucune carte ne te sera demandée tant que ton essai court : on te préviendra un mois avant la première facture, et tu l’enregistreras depuis cet écran.',
-    vers: '',
-    garde: 'et l’écran dit quand la carte sera demandée' },
-
   // 🔴 LES DEUX ROUTES DE L ABONNEMENT, ramenees au point central le 22/09.
   // Elles portaient chacune sa copie de l adresse admin et sa propre
   // verification de propriete, et ce sont LES routes de l argent.
@@ -628,25 +452,8 @@ const MUTATIONS = [
     vers: '    const chemin = RETOURS[demande] || RETOURS.abonnement',
     garde: 'le retour du portail se choisit dans une liste tenue par le serveur' },
 
-  { nom: '🔴 « Mon compte » n annonce plus son ecran de depart',
-    de: "    const res = await postPro('/api/stripe/billing/portal', { commercantId: commercant.id, retour: 'compte' })",
-    vers: "    const res = await postPro('/api/stripe/billing/portal', { commercantId: commercant.id })",
-    garde: 'et le départ depuis « Mon compte » est annoncé à la route' },
-
-  { nom: '⚠️ la page d abonnement n annonce plus le sien',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: "        body: JSON.stringify({ commercantId: commercant.id, retour: 'abonnement' }),",
-    vers: '        body: JSON.stringify({ commercantId: commercant.id }),',
-    garde: 'la page d’abonnement annonce son propre retour' },
-
   // ⚠️ ET LE VOUVOIEMENT REVIENT PAR OU IL ETAIT RESTE : le titre en capitales
   // de la carte, que quatre passes de relecture n avaient pas vu.
-  { nom: '⚠️ le titre de la carte revouvoie le commercant',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '>Ta formule actuelle</p>',
-    vers: '>Votre formule actuelle</p>',
-    garde: 'la page d’abonnement ne vouvoie plus (\\b[Vv]otre\\b)' },
-
 
   // ─── 22/09 : LE ROUGE CHEZ QUELQU UN A QUI ON NE DEMANDE RIEN ───────────
   //
@@ -654,23 +461,6 @@ const MUTATIONS = [
   // sait rien de `billing_exempt` : un abonnement d essai laisse ouvert sur une
   // de ces fiches bascule en `past_due` tout seul. La regle vivait a TROIS
   // endroits et deux l ignoraient.
-  { nom: '🔴 le bandeau de retard revient chez un exempte (Mon compte)',
-    de: '      {!exempt && enRetard && (',
-    vers: '      {enRetard && (',
-    garde: 'le bandeau de retard ne s’affiche pas chez un exempté' },
-
-  { nom: '🔴 le badge de retard revient chez un exempte (page abonnement)',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '            {!isExempt && enRetard && (',
-    vers: '            {enRetard && (',
-    garde: 'et aucun des deux ne s’affiche chez un exempté' },
-
-  { nom: '🔴 le bandeau de retard revient chez un exempte (page abonnement)',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '              {!isExempt && enRetard && (',
-    vers: '              {enRetard && (',
-    garde: 'et son bandeau rouge, distinct du badge' },
-
 
   // ─── 22/09 : LE WEBHOOK RETROGRADAIT UN EXEMPTE ─────────────────────────
   //
@@ -703,22 +493,8 @@ const MUTATIONS = [
   //
   // Alex : « Bistrologue et Arrosoir, l essai doit porter jusqu au 8 janvier ».
   // « Rien ne t est facture aujourd hui » est vrai et se lit « pas encore ».
-  { nom: '🔴 la formule ouverte par Yoppaa ne dit plus jusqu a quand',
-    de: 'au moins jusqu’au {libelleDernierJourGratuit()} inclus',
-    vers: 'sans date de fin connue',
-    garde: 'la formule ouverte par Yoppaa dit jusqu’à quand elle est offerte' },
-
   // 🔴 ET LA DATE RECOPIEE A LA MAIN, qui deviendrait fausse en silence le jour
   // ou la regle bouge. Quatre listes de forfaits ont deja diverge ici.
-  { nom: '🔴 la date d essai est recopiee a la main au lieu de venir du module',
-    de: 'au moins jusqu’au {libelleDernierJourGratuit()} inclus',
-    vers: 'au moins jusqu’au 8 janvier 2027 inclus',
-    garde: 'et cette date n’est pas écrite à la main' },
-
-  { nom: '⚠️ la promesse survit au regime de lancement qui la justifie',
-    de: '            {estRegimeLancement() && (',
-    vers: '            {true && (',
-    garde: 'et elle ne s’affiche que pendant le régime de lancement' },
 ]
 
 const lancer = () => {

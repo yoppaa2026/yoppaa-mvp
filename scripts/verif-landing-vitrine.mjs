@@ -356,10 +356,12 @@ const CADRAGES = sansProse(readFileSync(new URL('./preparer-captures-landing.mjs
     && PLAN_FEATURES.communiquer?.actus_illimitees === true)
   verifier('🔴 la page ne promet jamais « chaque matin » à Exister',
     !/Même en Exister|même en Exister/.test(LANDING) && !/chaque matin[^.]{0,80}Exister/.test(LANDING))
-  verifier('la grille dit « chaque semaine » pour Exister',
-    /'Une place chaque semaine dans le Good Morning Yoppers'/.test(LANDING))
-  verifier('et la page dit la différence en une phrase',
-    /chaque semaine en Exister, chaque matin en Communiquer/.test(LANDING))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : plus de formule Exister sur la page,
+  // donc plus de cadence à distinguer. Ce qui reste à garder : aucun nom de
+  // formule ne survit dans un texte affiché.
+  const affiche = LANDING.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').map(l => l.replace(/(^|\s)\/\/.*/, '$1')).join('\n')
+  verifier('la page ne nomme plus aucune formule',
+    !/\b(Exister|Communiquer)\b/.test(affiche) && !/(en|avec|formule) Vendre\b/.test(affiche))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -437,14 +439,19 @@ const CADRAGES = sansProse(readFileSync(new URL('./preparer-captures-landing.mjs
   verifier('le calculateur est écrit', calc.length > 1000)
   verifier('il est monté sur la landing', /<CalculateurCommission\/>/.test(LANDING))
 
-  verifier('la formule d’un poste est déduite de la matrice',
-    /PLANS\.find\(p => canDo\(p, capacite\)\)/.test(LANDING))
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : plus de formule par poste. Le côté
+  // Yoppaa du calcul est la règle de l'offre, lue dans `lib/offre.js` : gratuit
+  // sous le seuil, le prix du mois au-delà sinon.
+  verifier('le prix Yoppaa du calcul suit la règle de l’offre, lue dans lib/offre.js',
+    /function prixYoppaaMois\(commandesParMois\) \{\s*if \(commandesParMois > 0 && commandesParMois <= SEUIL_GRATUIT_MOIS\) return 0\s*return PRIX_MOIS_AU_DELA_HTVA/.test(LANDING))
   verifier('aucun poste ne code sa formule en dur',
     !/formule: '(exister|communiquer|vendre)'/.test(LANDING))
   verifier('chaque poste déclare la capacité qui le couvre',
     (LANDING.match(/capacite: '/g) || []).length >= 10)
-  verifier('les prix viennent de getPrixPlan',
-    /getPrixPlan\(formule\)/.test(calc))
+  verifier('le calcul lit SES commandes pour dire s’il est sous le seuil',
+    /const prixFormule = prixYoppaaMois\(mode === 'pct' \? n : 0\)/.test(calc))
+  verifier('et sans son chiffre, il compte le prix plein, « au plus »',
+    /const auPlus = !nConnu && prixFormule > 0/.test(calc) && /auPlus \? 'au plus ' : ''/.test(calc))
 
   // ⚠️ REPOINTÉE LE 14/10 : DEUX MODES. Le pourcentage et le montant par
   // commande ne sont plus deux onglets exclusifs (Alex : beaucoup prennent
@@ -485,8 +492,10 @@ const CADRAGES = sansProse(readFileSync(new URL('./preparer-captures-landing.mjs
   // renvoie vers la formule gratuite.
   verifier('le résultat prévoit le cas où la commission coûte moins cher',
     /ecart <= 0/.test(res))
-  verifier('et renvoie alors vers la formule gratuite',
-    /gratuit à vie/.test(res))
+  // ✅ REPOINTÉE LE 17/12 : il n'y a plus de formule gratuite vers laquelle
+  // renvoyer ; on rappelle qu'un mois sous le seuil ne coûte rien.
+  verifier('et rappelle alors qu’un mois sous le seuil ne coûte rien',
+    /un mois sous \{SEUIL_GRATUIT_MOIS\} ne te coûte <strong>rien<\/strong>/.test(res))
 
   // ⚠️ L'ACCORD SUIT LE MOT PORTEUR (Alex, 13/09). Quand la page écrit « LA
   // FORMULE Exister », le féminin est juste ; quand « Exister » est seul, il se

@@ -305,8 +305,15 @@ const egalJson = (nom, obtenu, attendu) =>
   // réservation que si son interrupteur est allumé. Les cas ci-dessous la
   // donnent ; les cas du Bistrologue, plus bas, la retirent.
   const OUVERTE = { commandeRealisable: true }
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : tout le monde a la commande, donc
+  // l'ancien forfait ne décide plus rien. Ce qui décide, c'est la PREUVE : un
+  // ancien Exister dont la commande peut aller au bout se commande ; sans cette
+  // preuve, rien n'est déclaré, quel que soit le forfait.
   const exister = actionCommerce({ plan: 'exister', categorie: 'alimentaire', slug: 'la-mie' }, OUVERTE)
-  verifie('🔴 palier Exister : AUCUNE action déclarée', exister === null)
+  verifie('un ancien Exister dont la commande va au bout se commande aussi', exister?.type === 'commander')
+  verifie('🔴 sans la preuve, AUCUNE action déclarée, quel que soit le forfait',
+    actionCommerce({ plan: 'exister', categorie: 'alimentaire', slug: 'la-mie' }, { commandeRealisable: false }) === null
+    && actionCommerce({ plan: 'vendre', categorie: 'alimentaire', slug: 'la-mie' }, { commandeRealisable: false }) === null)
 
   const alim = actionCommerce({ plan: 'vendre', categorie: 'alimentaire', slug: 'la-mie' }, OUVERTE)
   verifie('une boulangerie Vendre se commande', alim?.type === 'commander')
@@ -417,8 +424,11 @@ const egalJson = (nom, obtenu, attendu) =>
   verifie('la consigne existe pour un commerce qui réserve', !!consigne)
   egal('elle nomme le champ Google', consigne?.liens?.[0]?.champ, 'Prendre rendez-vous')
   verifie('elle donne trois étapes', consigne?.etapes?.length === 3)
-  verifie('🔴 aucune consigne pour un palier Exister',
-    consigneGoogle({ plan: 'exister', categorie: 'vitrine', slug: 'ciseaux', rdv_actif: true }) === null)
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : c'est l'interrupteur qui décide.
+  verifie('un ancien Exister qui a allumé ses rendez-vous reçoit sa consigne',
+    !!consigneGoogle({ plan: 'exister', categorie: 'vitrine', slug: 'ciseaux', rdv_actif: true }))
+  verifie('🔴 aucune consigne sans rendez-vous allumés, quel que soit le forfait',
+    consigneGoogle({ plan: 'vendre', categorie: 'vitrine', slug: 'ciseaux', rdv_actif: false }) === null)
 
   const compo = lireCode('app/components/ConsigneGoogle.js')
   // ⚠️ ON NE PROMET PAS LE BOUTON : Google décide. Une promesse qu'on ne

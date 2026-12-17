@@ -248,8 +248,10 @@ verifier('une envie vide ne passe pas', !envieConnue('') && !envieConnue(null))
 
   // ⚠️ ET LES DEALS SUIVENT LE FORFAIT EFFECTIF. Communiquer les a ; un Exister
   // EN ESSAI de Communiquer aussi, et on ne doit plus les lui réclamer.
-  verifier('on réclame les bonnes affaires à un Exister',
-    enviesProposables({ categorie: 'alimentaire', plan: 'exister' }, { peutCommander: false }).includes('deals'))
+  // ✅ REPOINTÉE LE 17/12 (offre unique) : les deals sont inclus pour tous, on
+  // ne les réclame plus à personne, quel que soit son ancien forfait.
+  verifier('on ne réclame plus les bonnes affaires, même à un ancien Exister',
+    !enviesProposables({ categorie: 'alimentaire', plan: 'exister' }, { peutCommander: false }).includes('deals'))
   verifier('mais plus à un Communiquer',
     !enviesProposables({ categorie: 'alimentaire', plan: 'communiquer' }, { peutCommander: false }).includes('deals'))
 
@@ -295,41 +297,31 @@ verifier('une envie vide ne passe pas', !envieConnue('') && !envieConnue(null))
   const AUJ = new Date('2026-10-17T12:00:00Z')
   const friterie = { categorie: 'alimentaire', plan: 'exister', created_at: '2026-01-01T00:00:00Z' }
   const typesFriterie = enviesProposables(friterie, { peutCommander: false })
-  verifier('une fiche Exister invite', ficheQuiInvite(friterie, typesFriterie, AUJ))
-  // REPOINTÉE LE 17/10 : elle exigeait que Communiquer n'invite pas. Alex,
-  // après la mise en prod : Communiquer aussi (la commande et la livraison n'y
-  // sont pas, et la fidélité qu'il a déjà se décide sur un mot de client).
+  // ✅ REPOINTÉES LE 17/12 (offre unique). La ligne en tête de carte et la bulle
+  // poussaient un Exister ou un Communiquer vers Vendre (« mon moteur pour faire
+  // monter les Exister », Alex, 17/10). Il n'y a plus de formule à monter : tout
+  // le monde a le palier qui n'était JAMAIS interpellé (règle du Bistrologue,
+  // 15/10). Plus aucune fiche n'invite ; le bloc des envies, lui, reste en bas.
+  verifier('une ancienne fiche Exister n\'invite plus', !ficheQuiInvite(friterie, typesFriterie, AUJ))
   const communiquer = { ...friterie, plan: 'communiquer' }
-  verifier('une fiche Communiquer invite aussi',
-    ficheQuiInvite(communiquer, enviesProposables(communiquer, { peutCommander: false }), AUJ))
-  // 🔴 JAMAIS VENDRE. Le bandeau « Envie de commander à l'avance ? » a été
-  // retiré pour toujours le 15/10 : chez le Bistrologue, qui paie et ne fait
-  // pas d'emporté, il poussait à réclamer ce qu'il refuse.
+  verifier('une ancienne fiche Communiquer non plus',
+    !ficheQuiInvite(communiquer, enviesProposables(communiquer, { peutCommander: false }), AUJ))
   const vendre = { ...friterie, plan: 'vendre' }
-  verifier('une fiche Vendre n\'invite pas',
+  verifier('une fiche Vendre n\'invite toujours pas',
     !ficheQuiInvite(vendre, enviesProposables(vendre, { peutCommander: false }), AUJ))
-  // ⚠️ LE FORFAIT EN VIGUEUR : un Exister en essai de Vendre goûte la commande.
   const enEssai = { ...friterie, essai_plan: 'vendre', created_at: '2026-10-10T00:00:00Z' }
-  verifier('un Exister en essai n\'invite pas',
+  verifier('un ancien essai n\'invite pas',
     !ficheQuiInvite(enEssai, typesFriterie, AUJ))
-  verifier('un Communiquer en essai de Vendre non plus',
-    !ficheQuiInvite({ ...enEssai, plan: 'communiquer' }, typesFriterie, AUJ))
-  // 🔴 LA PRÉCAUTION DU BISTROLOGUE (Alex, 17/10) : celui qui a COUPÉ la
-  // commande ne se la fait pas réclamer en tête de carte.
   verifier('la ligne ne réclame pas la commande à qui l\'a coupée',
     envieEnTeteDeCarte({ ...communiquer, commande_actif: false }, typesFriterie, AUJ) === null)
-  egal('mais une colonne absente ne vaut pas un refus',
-    envieEnTeteDeCarte({ ...communiquer, commande_actif: undefined }, typesFriterie, AUJ), 'commande')
-  egal('et chez un salon, le rendez-vous reste proposé',
-    envieEnTeteDeCarte({ categorie: 'vitrine', plan: 'communiquer', commande_actif: false, created_at: '2026-01-01T00:00:00Z' }, ['rdv', 'fidelite'], AUJ), 'rdv')
+  verifier('ni à personne d\'autre : plus de ligne en tête de carte',
+    envieEnTeteDeCarte({ ...communiquer, commande_actif: undefined }, typesFriterie, AUJ) === null
+    && envieEnTeteDeCarte(friterie, typesFriterie, AUJ) === null)
   verifier('rien à demander, rien à montrer', !ficheQuiInvite(friterie, [], AUJ))
   verifier('sans commerçant, rien', !ficheQuiInvite(null, typesFriterie, AUJ))
-
-  egal('la ligne d\'une friterie propose la commande en ligne',
-    envieEnTeteDeCarte(friterie, typesFriterie, AUJ), 'commande')
   const salonExister = { categorie: 'vitrine', plan: 'exister', created_at: '2026-01-01T00:00:00Z' }
-  egal('celle d\'un salon, le rendez-vous',
-    envieEnTeteDeCarte(salonExister, enviesProposables(salonExister, { peutCommander: false }), AUJ), 'rdv')
+  verifier('chez un salon non plus',
+    envieEnTeteDeCarte(salonExister, enviesProposables(salonExister, { peutCommander: false }), AUJ) === null)
   // ⚠️ LA LIGNE NE REMPLACE PAS LE BLOC, ELLE Y MÈNE : seulement la commande
   // ou le rendez-vous, jamais la fidélité ni les invendus en tête de carte.
   verifier('la ligne ne propose ni fidélité ni invendus',

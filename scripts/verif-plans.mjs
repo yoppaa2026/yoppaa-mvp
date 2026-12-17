@@ -18,8 +18,10 @@ import {
   planEffectif, peut, statutFonction, planPourGarder, essaiProposable,
   FONCTION_INCLUSE, FONCTION_ESSAI_POSSIBLE, FONCTION_EN_ESSAI, FONCTION_FERMEE,
   formuleDOrigine, peutRevenirASaFormule,
+  OFFRE_UNIQUE, planEnEssai, planIa,
 } from '../lib/plans.js'
 import { dernierJourAvant, dernierJourGratuit } from '../lib/lancement.js'
+import { PALIER_OFFRE_UNIQUE } from '../lib/offre.js'
 
 const racine = process.cwd()
 const DOSSIERS = ['app', 'lib']
@@ -208,101 +210,71 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LA DÉGUSTATION — TOUT LE MONDE A TOUT JUSQU'AU 9 JANVIER
+// L'OFFRE UNIQUE : TOUT LE MONDE A TOUT, AVANT ET APRÈS LE 28 FÉVRIER (17/12)
 // ═══════════════════════════════════════════════════════════════════════════
-// ⚠️ CES VÉRIFICATIONS EXÉCUTENT LES FONCTIONS, elles ne cherchent aucun mot.
-// Et elles se placent des deux côtés du 9 janvier : le code qui s'allumera ce
-// matin-là est aujourd'hui invisible en production, il ne se relit pas, il se
-// fait tourner.
+// ✅ Alex, 17/12 : « une seule offre, Yoppaa Pro. Tout est inclus pour tous.
+// Plus de formules, plus d'essai, plus de dégustation. »
+// ⚠️ CES VÉRIFICATIONS EXÉCUTENT LES FONCTIONS, des deux côtés du 28 février :
+// c'est la date où l'ancien code fermait tout, et c'est là qu'un reste de
+// dégustation se trahirait.
 {
-  // ⚠️ REPOINTÉE LE 17/12 : la dégustation court jusqu'au 28 février (brief
-  // v4), « après » passe du 1er février au 2 mars.
-  const PENDANT = new Date('2026-11-15T10:00:00Z')   // dégustation en cours
-  const APRES   = new Date('2027-03-02T10:00:00Z')   // dégustation terminée
+  const PENDANT = new Date('2026-11-15T10:00:00Z')
+  const APRES   = new Date('2027-03-02T10:00:00Z')
   const INSCRIT = '2026-08-20T09:00:00Z'
 
-  const boulanger = { plan: 'exister', categorie: 'alimentaire', created_at: INSCRIT }
-  const salon     = { plan: 'exister', categorie: 'vitrine',     created_at: INSCRIT }
-  const payant    = { plan: 'vendre',  categorie: 'alimentaire', created_at: INSCRIT }
-  // Le même boulanger, qui a DEMANDÉ à essayer Vendre.
+  const boulanger = { plan: 'exister',     categorie: 'alimentaire', created_at: INSCRIT }
+  const salon     = { plan: 'exister',     categorie: 'vitrine',     created_at: INSCRIT }
+  const boutique  = { plan: 'communiquer', categorie: 'detail',      created_at: INSCRIT }
+  const payant    = { plan: 'vendre',      categorie: 'alimentaire', created_at: INSCRIT }
   const essayeur  = { ...boulanger, essai_plan: 'vendre' }
+  const sansDate  = { plan: 'exister', categorie: 'alimentaire' }
+  const tous = { boulanger, salon, boutique, payant, essayeur, sansDate }
 
-  // ⚠️ LE CŒUR DE LA CORRECTION D'ALEX : L'ESSAI NE S'IMPOSE PAS.
-  // Celui qui a choisi Exister a les fonctions d'Exister, point. Lui ouvrir
-  // d'office le Click & Collect, ce serait lui répondre qu'il s'est trompé.
-  verifier('un Exister qui n\'a rien demandé garde EXACTEMENT Exister',
-    planEffectif(boulanger, PENDANT) === 'exister'
-    && peut(boulanger, 'commande', PENDANT) === false
-    && peut(boulanger, 'deals', PENDANT) === false)
-  verifier('mais l\'essai lui est proposable',
-    essaiProposable(boulanger, PENDANT) === true
-    && statutFonction(boulanger, 'commande', PENDANT) === FONCTION_ESSAI_POSSIBLE)
+  verifier('l\'interrupteur de l\'offre unique est levé', OFFRE_UNIQUE === true)
+  for (const [nom, c] of Object.entries(tous)) {
+    verifier(`${nom} reçoit le palier de tous, avant ET après le 28 février`,
+      planEffectif(c, PENDANT) === PALIER_OFFRE_UNIQUE && planEffectif(c, APRES) === PALIER_OFFRE_UNIQUE)
+    verifier(`${nom} n'a plus d'essai, ni proposé ni en cours`,
+      planEnEssai(c, PENDANT) === null && essaiProposable(c, PENDANT) === false
+      && !peutRevenirASaFormule(c, PENDANT))
+  }
+  verifier('même un commerçant illisible reçoit le palier de tous',
+    planEffectif(null, PENDANT) === PALIER_OFFRE_UNIQUE)
 
-  verifier('dès qu\'il demande l\'essai, il a le forfait en vigueur',
-    planEffectif(essayeur, PENDANT) === 'vendre'
-    && peut(essayeur, 'commande', PENDANT) === true)
-  verifier('et l\'écran doit le dire : la fonction est EN ESSAI, pas incluse',
-    statutFonction(essayeur, 'commande', PENDANT) === FONCTION_EN_ESSAI)
-  verifier('après le 28 février, l\'essai ne donne plus rien',
-    planEffectif(essayeur, APRES) === 'exister'
-    && peut(essayeur, 'commande', APRES) === false
-    && statutFonction(essayeur, 'commande', APRES) === FONCTION_FERMEE)
-  verifier('et on ne propose plus un essai qui n\'est plus possible',
-    essaiProposable(boulanger, APRES) === false
-    && statutFonction(boulanger, 'commande', APRES) === FONCTION_FERMEE)
+  // L'ancien code fermait la commande d'un Exister le 1er mars : plus jamais.
+  verifier('un Exister qui n\'a rien demandé a la commande et les deals',
+    peut(boulanger, 'commande', PENDANT) && peut(boulanger, 'deals', PENDANT)
+    && peut(boulanger, 'commande', APRES) && peut(boulanger, 'deals', APRES))
+  verifier('et l\'écran la dit INCLUSE, jamais « à l\'essai » ni « fermée »',
+    statutFonction(boulanger, 'commande', PENDANT) === FONCTION_INCLUSE
+    && statutFonction(boulanger, 'commande', APRES) === FONCTION_INCLUSE
+    && statutFonction(essayeur, 'commande', PENDANT) === FONCTION_INCLUSE)
+  verifier('aucune fonction n\'est plus jamais « fermée » ni « à essayer »',
+    Object.values(tous).every(c => Object.keys(PLAN_FEATURES.vendre).every(f => {
+      const s1 = statutFonction(c, f, PENDANT), s2 = statutFonction(c, f, APRES)
+      return ![FONCTION_ESSAI_POSSIBLE, FONCTION_EN_ESSAI, FONCTION_FERMEE].includes(s1)
+        && ![FONCTION_ESSAI_POSSIBLE, FONCTION_EN_ESSAI, FONCTION_FERMEE].includes(s2)
+    })))
+  verifier('aucune formule n\'est plus jamais proposée « pour garder »',
+    Object.values(tous).every(c => ['commande', 'deals', 'rdv', 'fidelite', 'equipe'].every(f => planPourGarder(c, f, PENDANT) === null)))
 
-  // ⚠️ UN ESSAI NE RÉTROGRADE JAMAIS PERSONNE.
-  const vendreQuiEssaieMoins = { ...payant, essai_plan: 'communiquer' }
-  verifier('un essai plus bas que le forfait payé ne retire rien',
-    planEffectif(vendreQuiEssaieMoins, PENDANT) === 'vendre'
-    && peut(vendreQuiEssaieMoins, 'commande', PENDANT) === true)
-  verifier('et on ne propose pas d\'essai à qui a déjà tout',
-    essaiProposable(payant, PENDANT) === false)
-  verifier('un essai_plan inconnu ne débloque rien',
-    planEffectif({ ...boulanger, essai_plan: 'premium_illimite' }, PENDANT) === 'exister')
+  // ⚠️ LA CATÉGORIE TRANCHE TOUJOURS. Un boulanger n'aura jamais de prise de
+  // rendez-vous : la lui montrer serait promettre ce qui n'arrivera pas.
+  verifier('un boulanger n\'a toujours pas le RDV, et il est SANS OBJET pour lui',
+    peut(boulanger, 'rdv', PENDANT) === false && statutFonction(boulanger, 'rdv', APRES) === null)
+  verifier('un salon a le RDV, inclus, avant et après',
+    statutFonction(salon, 'rdv', PENDANT) === FONCTION_INCLUSE && statutFonction(salon, 'rdv', APRES) === FONCTION_INCLUSE)
+  verifier('sans catégorie, pas de commande (la catégorie, pas le forfait)',
+    peut(null, 'commande', PENDANT) === false)
 
-  // ⚠️ LA CATÉGORIE TRANCHE AVANT LE FORFAIT. Un boulanger n'aura jamais de
-  // prise de rendez-vous, même en payant Vendre : lui montrer cette fonction,
-  // fût-elle grisée, serait lui promettre ce qui n'arrivera pas.
-  verifier('même en essayant Vendre, un boulanger n\'a pas le RDV',
-    peut({ ...essayeur }, 'rdv', PENDANT) === false)
-  verifier('et cette fonction est SANS OBJET pour lui, jamais fermée ni à l\'essai',
-    statutFonction(boulanger, 'rdv', PENDANT) === null
-    && statutFonction(essayeur, 'rdv', PENDANT) === null
-    && statutFonction(boulanger, 'rdv', APRES) === null)
-  verifier('alors qu\'un salon se la voit proposer, puis fermer',
-    statutFonction(salon, 'rdv', PENDANT) === FONCTION_ESSAI_POSSIBLE
-    && statutFonction(salon, 'rdv', APRES) === FONCTION_FERMEE)
-
-  verifier('ce qui est compris dans le forfait payé reste « inclus »',
-    statutFonction(payant, 'commande', PENDANT) === FONCTION_INCLUSE
-    && statutFonction(payant, 'commande', APRES) === FONCTION_INCLUSE)
-  verifier('ce qu\'Exister a déjà n\'est jamais annoncé comme un essai',
-    statutFonction(boulanger, 'vitrine', PENDANT) === FONCTION_INCLUSE
-    && statutFonction(essayeur, 'vitrine', PENDANT) === FONCTION_INCLUSE)
-
-  // Le forfait à prendre pour GARDER, celui qu'annonce la modale.
-  verifier('pour garder la commande, il faut Vendre',
-    planPourGarder(boulanger, 'commande', PENDANT) === 'vendre'
-    && planPourGarder(essayeur, 'commande', PENDANT) === 'vendre')
-  verifier('pour garder les deals, Communiquer suffit',
-    planPourGarder(boulanger, 'deals', PENDANT) === 'communiquer')
-  verifier('et on ne propose aucun forfait pour ce qui est déjà inclus',
-    planPourGarder(payant, 'commande', PENDANT) === null)
-  verifier('ni pour ce qui est sans objet dans le métier',
-    planPourGarder(boulanger, 'rdv', PENDANT) === null)
-
-  // ⚠️ ABSENCE DE DATE D'INSCRIPTION = PAS DE DÉGUSTATION.
-  // C'est la colonne oubliée dans un `select`, le défaut le plus fréquent du
-  // projet. Des deux erreurs possibles on garde celle qui se voit.
-  const sansDate = { plan: 'exister', categorie: 'alimentaire', essai_plan: 'vendre' }
-  verifier('sans date d\'inscription, l\'essai ne s\'ouvre pas',
-    planEffectif(sansDate, PENDANT) === 'exister'
-    && essaiProposable(sansDate, PENDANT) === false)
-  verifier('une date d\'inscription illisible non plus',
-    planEffectif({ ...sansDate, created_at: 'pas une date' }, PENDANT) === 'exister')
-  verifier('et un commerçant absent ne débloque rien',
-    planEffectif(null, PENDANT) === 'exister' && peut(null, 'commande', PENDANT) === false)
+  // 🔴 L'IA NE SUIT PAS LE PALIER DE TOUS : Sonnet et 200 textes pour chacun
+  // coûteraient ~3,30 € par commerçant et par mois (décision du 15/09, gardée
+  // jusqu'aux quotas de l'étape 7 : Haiku 5.5, 30 par mois).
+  verifier('l\'IA d\'un Exister monte au volume de Communiquer, pas de Vendre',
+    planIa(boulanger, PENDANT) === 'communiquer' && planIa(essayeur, PENDANT) === 'communiquer'
+    && planIa(sansDate, APRES) === 'communiquer')
+  verifier('celui qui avait choisi Vendre garde son volume',
+    planIa(payant, PENDANT) === 'vendre')
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -336,8 +308,10 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
   verifier('la page d\'inscription ne promet plus de « Réservation produit »',
     !/Réservation produit/.test(signup))
   // Et elle décrit ce qui existe VRAIMENT pour le détail.
+  // ⚠️ REPOINTÉE LE 17/12 : la phrase vivait dans la carte Vendre, disparue avec
+  // les formules ; le glossaire dit la même chose.
   verifier('elle annonce le retrait en magasin et l\'expédition',
-    /retrait en magasin ou expédition/i.test(signup))
+    /venir chercher au magasin, ou se faire envoyer le colis/i.test(signup))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -415,162 +389,63 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// CE QU'ON VEND DOIT ÊTRE CE QUE LE CODE DONNE (22/09)
+// CE QU'ON VEND DOIT ÊTRE CE QUE LE CODE DONNE : UNE SEULE OFFRE (17/12)
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// 🔴 QUATRE LISTES DÉCRIVENT LES MÊMES FORFAITS, ET ELLES DIVERGEAIENT. Alex a
-// trouvé le premier fil : « la fidélité comptoir n'est pas affichée dans
-// Communiquer alors qu'elle en fait partie ». Un audit des trois sources a
-// montré que le défaut était plus large.
-//
-// ⚠️ CE BANC NE COMPARE PAS LES ÉCRANS ENTRE EUX, il les compare À LA MATRICE.
-// La landing s'est révélée fausse sur deux points et le signup sur un autre :
-// aucun écran ne peut servir de référence à un autre.
+// ✅ Offre unique (Alex, 17/12). Jusqu'au 17/12, ce banc confrontait les listes
+// des trois formules (inscription, page d'abonnement) à la matrice. Ces
+// listes ont disparu : il vérifie maintenant qu'AUCUN écran de l'inscription
+// ou du compte ne vend plus une formule, et que le seuil et le prix ne sont
+// jamais écrits à la main (ils descendent de `lib/offre.js`).
 {
   const lireSrc = (c) => readFileSync(new URL(`../${c}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n')
-  // ⚠️ LE CODE DÉPOUILLÉ, SANS QUOI CES GARDES SE LISENT ELLES-MÊMES : les
-  // commentaires que je viens d'écrire contiennent tous les mots cherchés.
-  const nu = (src) => src.split('\n').map(l => l.replace(/(^|\s)\/\/.*/, '$1')).join('\n')
-  const ecrans = {
-    'app/signup/page.js': nu(lireSrc('app/signup/page.js')),
-    'app/dashboard/abonnement/page.js': nu(lireSrc('app/dashboard/abonnement/page.js')),
+  // ⚠️ LE CODE DÉPOUILLÉ DE TOUS SES COMMENTAIRES (// et /* */), sans quoi ces
+  // gardes se liraient elles-mêmes dans les commentaires qui racontent l'histoire.
+  const nu = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').map(l => l.replace(/(^|\s)\/\/.*/, '$1')).join('\n')
+  const signup = nu(lireSrc('app/signup/page.js'))
+  const bord = nu(lireSrc('app/dashboard/ConfigDashboard.js'))
+  const i = bord.indexOf('function TabMonCompte(')
+  const compte = i >= 0 ? bord.slice(i, bord.indexOf('<BlocFacturation', i)) : ''
+  verifier('l’écran « Mon compte » est là où on le cherche', compte.length > 200)
+
+  for (const [ou, src] of [['l’inscription', signup], ['Mon compte', compte]]) {
+    verifier(`${ou} ne nomme plus aucune formule`,
+      !/\b(Exister|Communiquer)\b/.test(src) && !/(en|avec|formule|plan) Vendre\b/.test(src),
+      'un nom de formule survit dans un texte affiché')
+    verifier(`${ou} n’écrit le seuil ni le prix à la main`,
+      !/\b60 commandes/.test(src) && !/\b39\s*(€|&euro;|\\u00a0€)/.test(src),
+      'le seuil et le prix descendent de lib/offre.js')
+    verifier(`${ou} lit le seuil dans lib/offre.js`, /SEUIL_GRATUIT_MOIS|phraseRegle\(\)/.test(src))
   }
+  verifier('l’inscription ne propose plus d’essai à démarrer', !/Démarrer mon essai/.test(signup))
+  // ⚠️ La CRÉATION de la fiche écrit encore `plan: 'exister'` et sa date, et
+  // c'est voulu (la colonne reste, ignorée). C'est la MISE À JOUR d'un inscrit
+  // qui ne doit plus toucher au forfait.
+  verifier('l’inscription ne met plus à jour le forfait, seulement la catégorie',
+    /\.update\(\{ categorie \}\)/.test(signup) && !/\.update\(\{ categorie, plan/.test(signup))
 
-  // 🔴 LA FIDÉLITÉ AU COMPTOIR EST ACQUISE DÈS COMMUNIQUER (lib/plans.js:179),
-  // et la taire coûtait 30 € par mois au commerçant qui ne voulait que ça.
-  for (const [chemin, src] of Object.entries(ecrans)) {
-    verifier(`${chemin} : la carte au comptoir est annoncée dès Communiquer`,
-      /fidélité au comptoir/i.test(src),
-      'un commerçant qui ne veut qu’une carte de fidélité croira devoir payer Vendre')
-    // ⚠️ ET CE QUE VENDRE AJOUTE EST DIT, sinon la ligne de Communiquer vide
-    // Vendre de son argument au lieu de corriger le mensonge.
-    verifier(`${chemin} : ce que Vendre ajoute à la fidélité est dit`,
-      /crédite toute seule/i.test(src),
-      '`fidelite_auto` est la vraie différence entre les deux forfaits, et elle n’est écrite nulle part')
-  }
+  // 🔴 LE RAPPEL DE CARTE ANNONÇAIT UN PRÉLÈVEMENT DE VENDRE ET UN RETOUR EN
+  // EXISTER, dès 30 jours avant la fin d'essai Stripe (le 30 janvier).
+  verifier('Mon compte ne réclame plus de moyen de paiement',
+    !/Pense à ton moyen de paiement/.test(compte) && !/Enregistrer ma carte/.test(compte))
+  verifier('et dit à l’ancien abonné que son essai se clôture sans frais',
+    /clôturé sans aucun frais/.test(compte))
 
-  // 🔴 LE GLOSSAIRE DU SIGNUP EST SUR LA MÊME PAGE QUE LES CARTES. Son badge
-  // disait « Inclus avec Vendre » à dix centimètres d'une carte qui dit
-  // l'inverse. On vise l'entrée, pas le fichier.
-  {
-    const src = ecrans['app/signup/page.js']
-    const i = src.indexOf("titre: 'Carte de fidélité'")
-    verifier('l’entrée « Carte de fidélité » du glossaire est là où on la cherche', i >= 0,
-      'l’entrée a été renommée : la garde suivante ne mesure plus rien')
-    const entree = src.slice(i, i + 900)
-    verifier('le glossaire badge la fidélité sur Communiquer, pas sur Vendre',
-      /plan: 'communiquer'/.test(entree),
-      'la même page affiche « Inclus avec Vendre » sous une carte qui annonce la fidélité en Communiquer')
-  }
+  // Le glossaire dit les deux niveaux de la fidélité, désormais inclus pour tous.
+  const iFid = signup.indexOf("titre: 'Carte de fidélité'")
+  verifier('l’entrée « Carte de fidélité » du glossaire est là où on la cherche', iFid >= 0)
+  const fid = signup.slice(iFid, iFid + 900)
+  verifier('elle dit le comptoir ET le crédit automatique',
+    /au comptoir/.test(fid) && /crédite sa carte tout seul/.test(fid))
+  verifier('le glossaire ne badge plus que « En construction »',
+    /f\.plan === 'bientot' && <BadgePlan/.test(signup))
 
-  // 🔴 LE GOOD MORNING EN EXISTER EST PLAFONNÉ À UNE ACTU PAR SEMAINE
-  // (ConfigDashboard.js:2989, décision d'Alex du 01/07 contre la
-  // cannibalisation). Le signup annonçait « chaque jour ».
-  verifier('le gratuit n’annonce plus une place quotidienne dans le Good Morning',
-    !/chaque jour dans Good Morning/i.test(ecrans['app/signup/page.js']),
-    'le plafond d’une actu par semaine en Exister est contredit par la carte')
-
-  // 🔴 ET LE GLOSSAIRE DE LA MÊME PAGE LE DISAIT ENCORE (22/09). La carte avait
-  // été corrigée, l'entrée « Actu » du glossaire non : « Exister : 1 actu
-  // basique par jour », à quelques centimètres de la carte qui dit « par
-  // semaine ». La garde du dessus ne l'attrapait pas parce qu'elle cherchait
-  // une formulation, pas la règle. On vise donc la promesse elle-même.
-  verifier('et le glossaire de la même page non plus',
-    !/Exister ?: ?\d+ actu[^.]*par jour/i.test(ecrans['app/signup/page.js']),
-    'le glossaire promet une actu quotidienne que le code refuse dès la deuxième de la semaine')
-
-  // ⚠️ ET ON NE VEND AUCUNE CLÉ MORTE. Ces quatre-là valent `true` dans la
-  // matrice et ne sont lues par AUCUNE ligne de code : les écrire dans une
-  // liste de forfait, c'est promettre du vide. Décision d'Alex du 22/09 : on
-  // les tait, sans toucher à `lib/plans.js`.
-  //
-  // 🔴 ET LA GARDE VISE LES LISTES, PAS LE FICHIER, parce que sa première
-  // version rougissait sur le GLOSSAIRE du signup, qui annonce la newsletter
-  // « En construction, pas encore disponible ». C'est précisément le bon
-  // comportement : dire qu'une fonction arrive n'est pas la vendre. Une garde
-  // qui interdit un mot partout punit l'honnêteté en même temps que le
-  // mensonge.
-  const MORTES = [
-    ['newsletter ciblée', /newsletter cibl/i],
-    ['segmentation des favoris', /segmentation/i],
-    ['IA bridée', /IA bridée/i],
-    ['IA avancée', /IA avancée/i],
-  ]
-  // Les listes de fonctions, et rien d'autre : `PLAN_CONFIG` côté inscription,
-  // les tableaux `features={[...]}` côté tableau de bord.
-  const listes = []
-  {
-    const src = ecrans['app/signup/page.js']
-    const i = src.indexOf('const PLAN_CONFIG = {')
-    const f = src.indexOf('const cfg = PLAN_CONFIG[plan]', i)
-    verifier('les listes de forfaits du signup sont là où on les cherche',
-      i >= 0 && f > i, 'PLAN_CONFIG a été renommé : les gardes de clés mortes ne mesurent plus rien')
-    if (i >= 0 && f > i) listes.push(['app/signup/page.js', src.slice(i, f)])
-  }
-  {
-    const src = ecrans['app/dashboard/abonnement/page.js']
-    const blocs = src.match(/features=\{\[[\s\S]*?\]\}/g) || []
-    // 🔴 TROIS, DEPUIS QUE LA GRATUITE EST REVENUE (22/09). Alex : « la formule
-    // exister est absente des formules ». La page n'en montrait que deux,
-    // toutes les deux payantes, quand le signup en montre trois.
-    verifier('les listes de forfaits du tableau de bord sont là où on les cherche',
-      blocs.length >= 3, `${blocs.length} liste(s) trouvée(s), au moins 3 attendues`)
-    blocs.forEach((b, n) => listes.push([`app/dashboard/abonnement/page.js (liste ${n + 1})`, b]))
-  }
-  for (const [ou, bloc] of listes) {
-    for (const [quoi, motif] of MORTES) {
-      verifier(`${ou} ne vend pas « ${quoi} », que rien n’implémente`,
-        !motif.test(bloc),
-        'cette clé vaut true dans la matrice et n’est lue par aucune ligne de code')
-    }
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // 🔴 LES DEUX ÉCRANS DISENT LA MÊME CHOSE DE LA FORMULE GRATUITE (22/09)
-  // ═══════════════════════════════════════════════════════════════════════════
-  //
-  // C'est la leçon des quatre listes divergentes : ce n'est pas la première
-  // rédaction qui ment, c'est la SECONDE, écrite ailleurs, corrigée seule. Le
-  // signup a vu sa liste Exister corrigée le 22/09 (« une actu par semaine »,
-  // pas « chaque jour ») ; la carte du tableau de bord naît le même jour de la
-  // même matrice. La garde les attache l'une à l'autre : le jour où l'une
-  // bouge, l'autre doit bouger, sinon un commerçant lit deux promesses selon
-  // qu'il s'inscrit ou qu'il est déjà là.
-  //
-  // ⚠️ ELLE COMPARE LES PHRASES, PAS LEUR NOMBRE. Deux listes de cinq lignes
-  // peuvent se contredire ligne à ligne.
-  {
-    const phrases = (bloc) => (bloc.match(/'[^']{20,}'/g) || []).map(s => s.slice(1, -1)).sort()
-
-    // ⚠️ ON PART DE `features:`, PAS DE `exister: {`. La tranche large
-    // ramassait le `tagline`, que la carte du tableau de bord n'affiche pas :
-    // la garde rougissait sur une accroche, pas sur une promesse. Comparer
-    // deux choses, c'est d'abord découper la même.
-    const sig = ecrans['app/signup/page.js']
-    const iSig = sig.indexOf('features: [', sig.indexOf('exister: {'))
-    const finSig = sig.indexOf(']', iSig)
-    verifier('la liste Exister du signup est là où on la cherche',
-      iSig >= 0 && finSig > iSig,
-      'PLAN_CONFIG.exister a changé de forme : la comparaison ne mesure plus rien')
-
-    const abo = ecrans['app/dashboard/abonnement/page.js']
-    const iAbo = abo.indexOf('title="Exister"')
-    const finAbo = abo.indexOf(']}', iAbo)
-    verifier('la carte Exister du tableau de bord est là où on la cherche',
-      iAbo >= 0 && finAbo > iAbo,
-      'la carte a changé de forme : la comparaison ne mesure plus rien')
-
-    if (iSig >= 0 && iAbo >= 0) {
-      const a = phrases(sig.slice(iSig, finSig))
-      const b = phrases(abo.slice(iAbo, finAbo))
-      const manquantes = a.filter(p => !b.includes(p))
-      const enTrop = b.filter(p => !a.includes(p))
-      verifier('les deux écrans promettent exactement la même formule Exister',
-        manquantes.length === 0 && enTrop.length === 0,
-        `signup seul : ${manquantes.length} · tableau de bord seul : ${enTrop.length} · ${[...manquantes, ...enTrop][0] || ''}`)
-    }
-  }
+  // La page d'abonnement ne vend plus rien : elle renvoie vers « Mon compte ».
+  const abo = nu(lireSrc('app/dashboard/abonnement/page.js'))
+  verifier('la page d’abonnement renvoie vers Mon compte',
+    /redirect\('\/dashboard\?onglet=config&config=compte'\)/.test(abo) && !/handleUpgrade|billing\/checkout/.test(abo))
 }
+
 
 // ─── REVENIR À SA FORMULE PENDANT L'ESSAI (Alex, 17/10) ────────────────────
 // « Celui-ci est venu en Communiquer, il a essayé Vendre, mais il veut rester
@@ -580,16 +455,17 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
   // Inscrit en septembre : sa période finit avec celle du lancement, le
   // 9 janvier à minuit (après le 30/09, les 100 jours la dépassent).
   const iconic = { plan: 'communiquer', essai_plan: 'vendre', created_at: '2026-09-20T10:00:00Z' }
-  verifier('en essai de Vendre, il peut revenir', peutRevenirASaFormule(iconic, AUJ))
+  // ✅ Offre unique (17/12) : il n'y a plus d'essai, donc plus rien à quitter.
+  verifier('même avec un ancien essai_plan, il n\'y a plus rien à quitter', !peutRevenirASaFormule(iconic, AUJ))
   verifier('vers SA formule, Communiquer', formuleDOrigine(iconic) === 'communiquer')
   verifier('un Exister revient à Exister', formuleDOrigine({ plan: 'exister', essai_plan: 'vendre' }) === 'exister')
   verifier('sans formule lisible, Exister', formuleDOrigine({}) === 'exister' && formuleDOrigine(null) === 'exister')
   // Revenir = écrire `essai_plan` à null : son forfait effectif redevient le sien.
   const revenu = { ...iconic, essai_plan: null }
-  verifier('une fois revenu, le forfait en vigueur est le sien', planEffectif(revenu, AUJ) === 'communiquer')
+  verifier('quel que soit son essai_plan, le palier est celui de tous', planEffectif(revenu, AUJ) === PALIER_OFFRE_UNIQUE)
   verifier('il n\'a plus rien à quitter', !peutRevenirASaFormule(revenu, AUJ))
   // ⚠️ ET CE N'EST PAS DÉFINITIF : l'essai lui reste proposé.
-  verifier('et l\'essai lui est de nouveau proposé', essaiProposable(revenu, AUJ))
+  verifier('et aucun essai ne lui est plus proposé', !essaiProposable(revenu, AUJ))
   verifier('rien à quitter sans essai en cours',
     !peutRevenirASaFormule({ plan: 'vendre', created_at: iconic.created_at }, AUJ)
     && !peutRevenirASaFormule(null, AUJ))
@@ -614,12 +490,14 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
   const sans = (src) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^[ \t]*\/\/.*$/gm, ' ')
   const bord = sans(readFileSync('app/dashboard/ConfigDashboard.js', 'utf8'))
   verifier('« Dégustation en cours » a disparu', !/Dégustation en cours/.test(bord))
-  verifier('une seule pastille « Essai en cours », pour les deux essais',
-    (bord.match(/>Essai en cours</g) || []).length === 1
-    && /\(enEssai \|\| degustation\) && <span[^>]*>Essai en cours</.test(bord))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : plus aucune pastille d'essai, plus
+  // de date d'essai Stripe sur l'écran, plus de porte « revenir » dans Mon
+  // compte. La fonction de retour reste (code mort jusqu'au nettoyage), et
+  // ses gardes avec : si quelqu'un la rebranchait, elle resterait sûre.
+  verifier('plus aucune pastille « Essai en cours »', !/>Essai en cours</.test(bord))
   verifier('« dégustation » n\'est plus un mot du commerçant', !/>Ta dégustation/.test(bord))
-  verifier('la ligne Stripe dit le dernier jour offert, pas l\'instant de facture',
-    /const finEssai = dateLongue\(dernierJourAvant\(commercant\?\.subscription_trial_end\)\)/.test(bord))
+  verifier('Mon compte n\'affiche plus de fin d\'essai Stripe',
+    !/const finEssai = dateLongue\(dernierJourAvant\(commercant\?\.subscription_trial_end\)\)/.test(bord))
   // Le retour : confirmé, n'écrit QUE `essai_plan`, jamais `plan`.
   const i = bord.indexOf('async function revenirASaFormule()')
   const corps = i >= 0 ? bord.slice(i, bord.indexOf('async function enregistrerPuisContinuer', i)) : ''
@@ -631,12 +509,8 @@ verifier('le RDV passe chez une vitrine', canDoAvecCategorie('vendre', 'rdv', 'v
     /\.update\(\{ essai_plan: null \}\)/.test(corps) && !/plan:/.test(corps.replace(/essai_plan:/g, '')))
   verifier('il lit sa garde dans le module', /if \(!peutRevenirASaFormule\(commercant\)\) return/.test(corps))
   verifier('il dit l\'échec au lieu de l\'avaler', /if \(error\) \{ showToast\(/.test(corps))
-  verifier('les deux portes mènent à la même action',
-    /<BandeauEssai [^>]*onRevenir=\{revenirASaFormule\}/.test(bord)
-    && /<TabMonCompte [^>]*onRevenir=\{revenirASaFormule\}/.test(bord))
-  const abo = sans(readFileSync('app/dashboard/abonnement/page.js', 'utf8'))
-  verifier('la page d\'abonnement dit aussi le dernier jour offert',
-    /libelleFinEssaiReelle\(dernierJourAvant\(commercant\.subscription_trial_end\)\)\}<\/strong> inclus/.test(abo))
+  verifier('Mon compte n\'ouvre plus de porte « revenir à sa formule »',
+    !/<TabMonCompte [^>]*onRevenir=/.test(bord))
 }
 
 if (clesDynamiques.length > 0) {

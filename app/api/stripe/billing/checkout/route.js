@@ -10,6 +10,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { createCheckoutSession } from '@/lib/stripe-billing'
+import { OFFRE_UNIQUE } from '@/lib/plans'
 import { gardeCommercant } from '@/lib/api-auth'
 import { baseDuSite } from '@/lib/stripe-mode'
 
@@ -26,6 +27,16 @@ function getSupabaseAdmin() {
 }
 
 export async function POST(req) {
+  // ✅ OFFRE UNIQUE (Alex, 17/12) : il n'y a plus de formule à prendre, donc
+  // plus d'abonnement à ouvrir. 410 et non 403 : ce n'est pas un droit qui
+  // manque, c'est une porte qui n'existe plus. Le mois au-delà du seuil se
+  // facture par la facture mensuelle (étape 8 du plan).
+  if (OFFRE_UNIQUE) {
+    return NextResponse.json({
+      error: 'Il n’y a plus de formule à prendre : tout est inclus dans Yoppaa Pro.',
+      code: 'offre_unique',
+    }, { status: 410 })
+  }
   try {
     const supabase = getSupabaseAdmin()
     const body = await req.json()

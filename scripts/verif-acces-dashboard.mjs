@@ -531,9 +531,14 @@ function sansCommentaires(src) {
     && /signOut\(\{ scope: 'local' \}\)/.test(pageAdmin))
   verifier('⚠️ un retour forcé depuis le tableau de bord est expliqué', /showToast\(messageImpersonation\(raison\), 'error'\)/.test(pageAdmin))
 
-  verifier('🔴 la page Abonnement suit la même règle', /const verdict = await verifierImpersonation\(supabase, imp\)/.test(abo))
-  verifier('🔴 et ne rouvre plus un commerce qui n’est pas le sien',
-    /\.eq\('id', savedId\)\.eq\('auth_user_id', user\.id\)/.test(abo))
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : la page Abonnement ne lit plus
+  // AUCUN commerce, elle renvoie vers « Mon compte », qui passe par le tableau
+  // de bord et ses gardes. Le risque qu'elle portait (rouvrir le commerce d'un
+  // autre) a disparu avec la lecture elle-même : on vérifie qu'il ne revient pas.
+  verifier('🔴 la page Abonnement ne lit plus aucun commerce',
+    !/from\('commercants'\)/.test(abo) && /redirect\(/.test(abo))
+  verifier('🔴 et renvoie vers Mon compte, derrière les gardes du tableau de bord',
+    /redirect\('\/dashboard\?onglet=config&config=compte'\)/.test(abo))
 
   verifier('🔴 le serveur lit le journal avec le jeton de l’admin, jamais la clé de service',
     /\.from\('admin_impersonations'\)\s*\.select\('id, admin_email, commercant_id, started_at, ended_at'\)/.test(routeVerif)

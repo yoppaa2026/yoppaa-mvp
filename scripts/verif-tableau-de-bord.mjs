@@ -834,115 +834,30 @@ const verifie = (nom, cond, detail = '') => {
     'TabMonCompte a été renommé ou déplacé : les gardes suivantes ne mesurent plus rien')
   const corpsCompte = code.slice(iCompte, iFinCompte)
 
-  // 🔴 LA DATE VIENT DE STRIPE, JAMAIS D'UN CALCUL LOCAL. C'est la leçon de
-  // l'offre de lancement : un texte qui devine sa date contredit la facture.
-  //
-  // ⚠️ ON VISE LA LIGNE, PAS LE COMPOSANT. Cherché dans tout le corps, le nom
-  // de la colonne se trouvait aussi dans le calcul du rappel : la mutation qui
-  // faisait afficher `essai_demande_le` passait au travers, et la garde restait
-  // verte en mesurant un autre endroit. Mesuré, pas relu.
-  const ligneFinEssai = corpsCompte.split('\n').find(l => /const finEssai\s*=/.test(l)) || ''
-  verifie('la fin d’essai affichée est le miroir de Stripe',
-    /subscription_trial_end/.test(ligneFinEssai),
-    'la date affichée ne descend plus de ce que Stripe prélèvera')
-
-  // ⚠️ LE MONTANT TVA COMPRISE, parce que « HTVA » est du vocabulaire de
-  // comptable et que le commerçant compare à une ligne de son relevé.
-  verifie('le montant réellement débité est affiché',
-    /prixTTC\(/.test(corpsCompte) && /TVA comprise/.test(corpsCompte),
-    'le commerçant ne voit plus ce qui sera prélevé, seulement le montant HTVA')
-
-  // 🔴 LE RAPPEL QUI ÉVITE LA BASCULE SUBIE. Sans carte à la fin de l'essai,
-  // Stripe échoue et le cron bascule en Exister à J+7. Les emails existent,
-  // mais un email rebondit, part en indésirable, ou est lu par quelqu'un
-  // d'autre ; le tableau de bord, lui, il l'ouvre tous les jours.
-  //
-  // ⚠️ ET ON VISE SA LIGNE, pour la même raison que la date : le nom
-  // `rappelCarte` survit à un `= false`, puisqu'il reste sa propre définition
-  // et son usage dans l'écran. Un nom présent ne prouve pas une règle vivante.
-  const ligneRappel = corpsCompte.split('\n').find(l => /const rappelCarte\s*=/.test(l)) || ''
-  verifie('le rappel du moyen de paiement dépend vraiment de l’essai et de sa date',
-    /enEssai/.test(ligneRappel) && /joursAvantFin/.test(ligneRappel),
-    'plus rien ne prévient dans le tableau de bord : il ne resterait que les emails')
-  verifie('et il prévient un mois avant, pas la veille',
-    /joursAvantFin\s*<=\s*30/.test(ligneRappel),
-    'la fenêtre du rappel a changé : trop tard, il n’a plus le temps de réagir')
-
-  // 🔴 LE 200 QUI DIT NON. `postPro` rend la `Response` et ne lève pas sur un
-  // code HTTP : lire `res.ok` sans lire le corps annoncerait une réussite sur
-  // un refus, et le commerçant attendrait un portail qui ne s'ouvre jamais.
-  verifie('l’ouverture du portail lit le corps, pas seulement le code',
-    /res\.json\(\)/.test(corpsCompte) && /corps\?\.url/.test(corpsCompte),
-    'le portail annoncerait une réussite sur un refus')
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 LE MOT « CARTE » SE TROUVE SANS LE CHERCHER (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // Question d'Alex : « où est-ce qu'il met ses données bancaires pour le
-  // paiement de son abonnement ? » La réponse était bonne, l'écran ne la
-  // donnait pas : le paragraphe parlait de sa carte, le bouton s'appelait
-  // « Gérer mon abonnement », et le mot « carte » n'apparaissait sur aucun
-  // bouton tant qu'il n'était pas à trente jours de sa première facture.
-  //
-  // ⚠️ ET C'EST L'UNIQUE ENDROIT OÙ IL PEUT LA SAISIR APRÈS COUP. Le Checkout
-  // ne la demande pas (`payment_method_collection: 'if_required'`, décision
-  // assumée de `lib/stripe-billing.js`) : tout passe donc par ce bouton.
-  verifie('le bouton du portail nomme la carte',
-    /'Gérer ma carte et mes factures'/.test(corpsCompte),
-    'celui qui cherche où mettre sa carte ne reconnaît pas le bouton qui l’y mène')
-
-  // ⚠️ ET « MON COMPTE » DIT D'OÙ IL PART, pour que Stripe l'y ramène. Sans
-  // ce mot, le retour retombe sur la page d'abonnement et il doit refaire le
-  // chemin, avec sa carte enregistrée mais l'impression de s'être perdu.
-  verifie('et le départ depuis « Mon compte » est annoncé à la route',
-    /retour: 'compte'/.test(corpsCompte),
-    'le commerçant serait déposé sur un autre écran au retour de Stripe')
-
-  // ⚠️ ET CELUI QUI N'A PAS ENCORE D'ABONNEMENT APPREND CE QUI L'ATTEND. Sans
-  // cette phrase, l'écran constate qu'il n'a rien à gérer et s'arrête là :
-  // c'est exactement la question restée sans réponse.
-  verifie('et l’écran dit quand la carte sera demandée',
-    /aucune carte ne te sera demandée tant que ton essai court/.test(corpsCompte),
-    'il ne saurait ni quand ni où sa carte lui sera demandée')
-
-  // 🔴 ET LE BANDEAU ROUGE SE TAIT CHEZ UN EXEMPTÉ (22/09). Le badge, trois
-  // lignes plus haut, portait déjà `!exempt` ; ce bandeau non. La même règle
-  // vivait à deux endroits dans le même écran, et c'est celui qu'on oublie qui
-  // parle. Stripe ne sait rien de `billing_exempt` : un essai laissé ouvert sur
-  // une fiche en partenariat bascule seul en `past_due`.
-  verifie('le bandeau de retard ne s’affiche pas chez un exempté',
-    /\{!exempt && enRetard && \(/.test(corpsCompte),
-    'une fiche en partenariat lirait « un paiement n’est pas passé » sans qu’on lui demande rien')
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 UNE FORMULE OUVERTE PAR YOPPAA DIT JUSQU'À QUAND (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // Alex : « Bistrologue et Arrosoir, l'essai doit porter jusqu'au 8 janvier ».
-  // Le bloc disait « rien ne t'est facturé aujourd'hui », ce qui est vrai et
-  // rassure sur le jour même : « pas encore » est exactement ce qu'un
-  // commerçant y lit le soir.
-  //
-  // ⚠️ « AU MOINS », ET CE MOT EST PESÉ : ces fiches n'ont aucun abonnement
-  // chez Stripe, donc rien n'est programmé le 9 janvier non plus. Une date
-  // sèche annoncerait une facture qui n'existe pas.
-  verifie('la formule ouverte par Yoppaa dit jusqu’à quand elle est offerte',
-    /au moins jusqu’au \{libelleDernierJourGratuit\(\)\} inclus/.test(corpsCompte),
-    '« rien ne t’est facturé aujourd’hui » se lit « pas encore », et la date manque')
-
-  // 🔴 ET LA DATE VIENT DU MODULE, JAMAIS D'UN TEXTE. Quatre listes de
-  // forfaits ont déjà divergé dans ce dépôt : une date recopiée à la main
-  // deviendrait fausse le jour où la règle bouge, en silence.
-  verifie('et cette date n’est pas écrite à la main',
-    !/jusqu’au 8 janvier 2027/.test(corpsCompte),
-    'la date vivrait à deux endroits, et celle du texte ne suivrait pas la règle')
-
-  // ⚠️ ET ELLE DISPARAÎT HORS RÉGIME DE LANCEMENT, sinon l'écran promettrait en
-  // février une date de janvier.
-  verifie('et elle ne s’affiche que pendant le régime de lancement',
-    /\{estRegimeLancement\(\) && \(/.test(corpsCompte),
-    'la promesse survivrait à la période qui la justifie')
+  // ✅ REPOINTÉ LE 17/12 (offre unique). « Mon compte » ne montre plus de
+  // formule, d'essai, de dégustation ni de rappel de carte : il dit l'offre
+  // (tout inclus), la règle (seuil, prix au-delà, TTC calculé) et, pour un
+  // ancien abonné en essai, que son abonnement sera clôturé sans frais.
+  // Les gardes de l'ancien écran (miroir de la fin d'essai Stripe, rappel de
+  // carte à 30 jours, portail, retard, formule ouverte sans abonnement) ont
+  // perdu leur objet avec lui ; celles qui restent vraies sont gardées plus bas.
+  verifie('l’écran dit l’offre, par son nom',
+    /\{NOM_OFFRE\}/.test(corpsCompte) && /<h2 style=\{s\.h2\}>Ton offre<\/h2>/.test(corpsCompte))
+  verifie('la règle se lit dans lib/offre.js, jamais un chiffre recopié',
+    /SEUIL_GRATUIT_MOIS/.test(corpsCompte) && /prixAuDela\(\)/.test(corpsCompte)
+    && !/\b60 commandes|\b39\s*€|47,19/.test(corpsCompte))
+  verifie('le montant réellement débité un mois au-delà est affiché, TVA comprise',
+    /const prixTtcAuDela = prixTTC\(PRIX_MOIS_AU_DELA_HTVA\)/.test(corpsCompte) && /TVA comprise/.test(corpsCompte))
+  verifie('le cadeau de lancement s’éteint seul le 1er mars',
+    /const cadeau = avantDebutCompte\(\)/.test(corpsCompte) && /\{cadeau && \(/.test(corpsCompte))
+  verifie('🔴 plus aucun rappel de carte ni prélèvement annoncé',
+    !/Pense à ton moyen de paiement|Enregistrer ma carte|Prochain prélèvement|repasseras en Exister/.test(corpsCompte),
+    'l’écran annoncerait un prélèvement de Vendre et un retour en Exister, qui n’existent plus')
+  verifie('🔴 l’ancien abonné lit que son essai se clôture sans frais, et seulement lui',
+    /const ancienAbonnement = !exempt && \['active', 'trialing', 'past_due'\]\.includes\(statut \|\| ''\)/.test(corpsCompte)
+    && /\{ancienAbonnement && \(/.test(corpsCompte) && /clôturé sans aucun frais/.test(corpsCompte))
+  verifie('un partenaire exempté lit qu’il ne paie jamais, même au-delà du seuil',
+    /rien ne\s+t&rsquo;est facturé, quel que soit ton nombre de commandes/.test(corpsCompte))
 
   // ═════════════════════════════════════════════════════════════════════════
   // 🔴 UN EXEMPTÉ NE CHANGE PAS DE FORFAIT SUR UN ÉVÉNEMENT STRIPE (22/09)
@@ -991,75 +906,6 @@ const verifie = (nom, cond, detail = '') => {
       'on ne saurait plus ce que Stripe pense de cet abonnement')
   }
 
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 LA DÉGUSTATION EXISTE DANS CET ÉCRAN, ET AVEC LA DATE DE CELUI QUI LIT
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // 🔴 QUESTION D'ALEX, 22/09 : « normal qu'il n'y ait pas de mention de
-  // période d'essai ? » Non. Cet écran ne lisait que le MIROIR STRIPE
-  // (`subscription_status`), et la dégustation de lancement ne passe pas par
-  // Stripe : elle vit dans `essai_plan` et dans la date d'inscription. Le
-  // bandeau violet du haut l'annonçait, l'onglet juste en dessous l'ignorait.
-  verifie('l’écran du compte connaît la dégustation, pas seulement Stripe',
-    /planEnEssai\(commercant\)/.test(corpsCompte),
-    'seul l’essai Stripe serait montré, et la dégustation de lancement resterait invisible')
-
-  // ⚠️ SA DATE, PAS LA DATE DE TOUT LE MONDE. `finEssai` rend le MAX entre
-  // l'inscription + 30 jours et le 9 janvier : qui s'inscrit en décembre a
-  // plus que les autres. `libelleDernierJourGratuit()` ne prend aucun
-  // commerçant en argument, c'est donc une constante ; ici on veut la sienne.
-  verifie('et la date affichée est celle de CE commerçant',
-    /dernierJourGratuit\(commercant\?\.created_at\)/.test(corpsCompte),
-    'la date serait la même pour tout le monde, alors que la règle dépend de la date d’inscription')
-
-  // 🔴 ET C'EST LE DERNIER JOUR OFFERT, PAS L'INSTANT DE FACTURATION. Les
-  // deux dates sont voisines d'une journée, et `lib/lancement.js` prévient
-  // en toutes lettres : « une journée fausse sur une promesse de gratuité,
-  // c'est une réclamation ». La première version de cet écran affichait
-  // `finDegustation` suivi du mot « inclus », donc promettait un jour de
-  // trop. Trouvé par Alex le jour même, en lisant la règle et pas le code.
-  verifie('l’écran ne confond pas le dernier jour offert et la facturation',
-    !/finDegustation\(/.test(corpsCompte),
-    'la date de première facture serait affichée comme dernier jour gratuit')
-
-  // 🔴 ET CE QUI SE PASSE APRÈS, qui est la seule chose qu'un commerçant
-  // veuille savoir en lisant son compte : ce qu'il perd, ce qu'il garde.
-  verifie('la dégustation dit ce qu’il advient ensuite',
-    /tu perds les fonctions de/.test(corpsCompte),
-    'elle annoncerait une date sans dire ce qu’elle change')
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 LA FORMULE OUVERTE DEPUIS L'ADMINISTRATION SE DIT (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // 🔴 LE CAS QU'ALEX A VU CHEZ UN COMMERÇANT RÉEL. La modale d'admin le
-  // reconnaît elle-même : « ce changement n'ouvre que les fonctions, aucun
-  // abonnement n'est créé chez Stripe ». Côté commerçant, l'écran annonçait
-  // « 49,90 € HTVA par mois » ET « tu n'as pas encore d'abonnement payant »,
-  // dans la même carte. Les deux phrases sont vraies séparément et se
-  // contredisent ensemble.
-  verifie('l’écran reconnaît une formule ouverte sans abonnement',
-    /const ouvertSansFacture\s*=/.test(corpsCompte),
-    'le commerçant lirait un tarif mensuel et « pas d’abonnement » sans savoir lequel le concerne')
-
-  // ⚠️ ON MESURE LA RÈGLE, PAS LE NOM. Un `ouvertSansFacture = false` garderait
-  // le nom et éteindrait le cas.
-  {
-    const ligne = corpsCompte.split('\n').find(l => /const ouvertSansFacture\s*=/.test(l)) || ''
-    verifie('et il le déduit de l’absence d’abonnement, pas d’un drapeau',
-      /!abonne/.test(ligne) && /!exempt/.test(ligne) && /plan !== 'exister'/.test(ligne),
-      `la règle ne tient plus : ${ligne.trim().slice(0, 80)}`)
-  }
-
-  // 🔴 UN TARIF N'EST PAS UNE ÉCHÉANCE. « Ce que ça coûte » au présent faisait
-  // croire à un prélèvement en cours à quelqu'un qui n'a jamais donné de carte.
-  verifie('le tarif ne se présente pas comme un prélèvement en cours',
-    /ouvertSansFacture \? 'Le tarif de cette formule'/.test(corpsCompte),
-    'l’écran annoncerait un montant mensuel à un commerçant que personne ne débite')
-
-  verifie('et l’écran dit clairement que rien n’est facturé',
-    /rien ne t’est facturé aujourd’hui/.test(corpsCompte),
-    'le commerçant resterait avec un tarif affiché et aucune réponse')
 
   // ═════════════════════════════════════════════════════════════════════════
   // 🔴 L'ÉCRAN NE RÉPOND JAMAIS À LA PLACE DU DOSSIER QU'IL N'A PAS (22/09)
@@ -1135,244 +981,29 @@ const verifie = (nom, cond, detail = '') => {
 }
 
 
-// ═══ 8bis) LES DEUX ÉCRANS DE L'ABONNEMENT DISENT LA MÊME CHOSE DU MÊME ═════
-//      STATUT (22/09)
-//
-// 🔴 LE DÉFAUT : la page d'abonnement affichait « Abonnement actif », EN VERT,
-// à un commerçant en retard de paiement. `hasActiveSub` range `past_due` parmi
-// les statuts actifs, ce qui est juste pour décider de l'ACCÈS et faux pour
-// décider d'un MESSAGE. Son badge ne distinguait que `trialing`.
-//
-// 🔴 ET C'EST L'ÉCRAN OÙ NOS PROPRES EMAILS L'ENVOIENT. Les deux relances
-// d'échec de paiement (`lib/billing-emails.js`) pointent leur bouton vers
-// `/dashboard/abonnement` : le commerçant lisait « ton paiement a échoué »,
-// cliquait, et trouvait un badge vert. Pendant ce temps l'onglet « Mon compte »
-// affichait un bandeau rouge sur le même statut, dans le même produit.
-//
-// ⚠️ CE N'EST PAS UN DÉFAUT D'AFFICHAGE, C'EST UNE CONTRADICTION. Deux écrans
-// qui lisent la même colonne doivent en dire la même chose, sinon celui des
-// deux qui rassure gagne, et c'est le mauvais.
+// ═══ 8bis) LA PAGE D'ABONNEMENT RENVOIE VERS « MON COMPTE » (offre unique, 17/12)
+// ✅ Il n'y a plus de formule à choisir ni d'abonnement à ouvrir : la page
+// /dashboard/abonnement ne vend plus rien. Elle reste une ADRESSE (emails déjà
+// envoyés, retour du portail Stripe, favoris) et renvoie vers « Mon compte ».
+// Les gardes de l'ancienne page (retard de paiement, cartes de formules,
+// descente en Exister, vouvoiement) ont perdu leur objet avec elle.
 {
   const abo = readFileSync(new URL('../app/dashboard/abonnement/page.js', import.meta.url), 'utf8')
-  const bord = readFileSync(new URL('../app/dashboard/ConfigDashboard.js', import.meta.url), 'utf8')
-
-  // ⚠️ ON MESURE LA RÈGLE, PAS LE NOM. Mesurée au harnais, la première
-  // version restait verte quand `enRetard` devenait `false` : le nom vivait,
-  // `past_due` vivait ailleurs dans la liste des statuts actifs, et plus rien
-  // ne reliait les deux. Un nom présent ne prouve pas une règle vivante.
-  verifie('la page d’abonnement connaît le retard de paiement',
-    /const enRetard\s*=\s*commercant\.subscription_status === 'past_due'/.test(abo),
-    'elle rangeait past_due parmi les actifs sans jamais le nommer à l’écran')
-
-  // ⚠️ ON VISE LA LIGNE DU BADGE VERT, PAS LE FICHIER. Le mot « past_due »
-  // existait déjà dans le fichier, dans la liste des statuts actifs et dans un
-  // commentaire d'en-tête qui promettait un message jamais écrit. Chercher le
-  // mot aurait donc été vert AVANT la correction.
-  // ⚠️ ET ON REMONTE DEPUIS LE LIBELLÉ, pas depuis la condition. Première
-  // version : « aucune ligne ne porte `hasActiveSub &&` sans `enRetard` ».
-  // Elle rougissait sur le bloc qui ouvre la section du portail, lequel a
-  // parfaitement le droit de s'afficher pendant un retard de paiement puisque
-  // c'est LÀ qu'on met sa carte à jour. Viser un mot attrape ses homonymes :
-  // on part du texte affiché, et on remonte à la condition qui le gouverne.
-  const iActif = abo.indexOf("'Abonnement actif'")
-  const ouvertureBadge = iActif < 0 ? '' : (abo.slice(Math.max(0, iActif - 500), iActif)
-    .split('\n').reverse().find(l => /hasActiveSub/.test(l)) || '')
-  verifie('le libellé « Abonnement actif » existe encore', iActif >= 0,
-    'le badge a été renommé : la garde suivante ne mesure plus rien')
-  verifie('le badge vert exclut le retard de paiement',
-    /!enRetard/.test(ouvertureBadge),
-    `un commerçant en retard lirait « Abonnement actif » en vert · condition : ${ouvertureBadge.trim().slice(0, 60)}`)
-
-  // ⚠️ DEUX ENDROITS, DEUX GARDES. `{enRetard && (` apparaît deux fois : le
-  // badge en tête de carte et le bandeau qui porte le geste. Une seule garde
-  // sur le motif laissait retirer l'un des deux en silence, et c'est ce que le
-  // harnais a montré.
-  // 🔴 ET LES DEUX SE TAISENT CHEZ UN EXEMPTÉ (22/09). `cron/billing-relances`
-  // ignore les fiches en partenariat, mais STRIPE ne sait rien de
-  // `billing_exempt` : un abonnement d'essai laissé ouvert sur l'une d'elles
-  // bascule en `past_due` tout seul, et le rouge apparaît chez quelqu'un à qui
-  // on ne demande rien. Le badge de tête le savait déjà, pas les deux autres :
-  // la même règle vivait à trois endroits, et deux l'ignoraient.
-  // ⚠️ ON REMONTE DEPUIS LE LIBELLÉ, comme pour le badge vert. Chercher le
-  // motif dans tout le fichier le trouvait dans le BANDEAU : la garde restait
-  // verte alors que le badge avait disparu, et le harnais l'a montré.
-  const iAttente = abo.indexOf('Paiement en attente')
-  const ouvertureRetard = iAttente < 0 ? '' : (abo.slice(Math.max(0, iAttente - 500), iAttente)
-    .split('\n').reverse().find(l => /&& \(/.test(l)) || '')
-  verifie('le retard a son propre badge',
-    /\{!isExempt && enRetard && \(/.test(ouvertureRetard),
-    `le statut est connu mais rien ne le montre, ou il crie chez un exempté · ${ouvertureRetard.trim().slice(0, 60)}`)
-  verifie('et son bandeau rouge, distinct du badge',
-    (abo.match(/\{!isExempt && enRetard && \(/g) || []).length >= 2,
-    'il ne resterait que la pastille, sans le bloc qui explique et qui agit')
-  verifie('et aucun des deux ne s’affiche chez un exempté',
-    !/\{enRetard && \(/.test(abo),
-    'une fiche en partenariat verrait « paiement en attente » sans qu’on lui demande rien')
-
-  // 🔴 LE GESTE, PAS SEULEMENT LE CONSTAT. Un badge rouge qui ne dit pas quoi
-  // faire laisse chercher. Le mail promet « Mettre à jour mes informations de
-  // paiement » : la page doit tenir cette promesse.
-  verifie('et il dit quoi faire',
-    /Mets ton moyen de paiement à jour/.test(abo),
-    'le commerçant voit qu’il y a un problème sans savoir par où le régler')
-
-  // ⚠️ ET LES DEUX ÉCRANS EMPLOIENT LE MÊME MOT. « Paiement en attente » d'un
-  // côté et autre chose de l'autre ferait douter d'être au bon endroit.
-  for (const [nom, src] of [['la page d’abonnement', abo], ['l’onglet « Mon compte »', bord]]) {
-    verifie(`${nom} nomme le retard « Paiement en attente »`,
-      /Paiement en attente/.test(src),
-      'les deux écrans emploieraient deux mots pour le même état')
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 CE QUE CONTIENT CHAQUE FORMULE RESTE LISIBLE, MÊME ABONNÉ (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // 🔴 LES CARTES DE FORMULES DISPARAISSAIENT DÈS QU'ON ÉTAIT ABONNÉ, et
-  // c'était le SEUL endroit du produit qui dit ce que chaque formule contient.
-  // Un commerçant en Communiquer ne pouvait donc plus lire ce que Vendre lui
-  // apporterait : pour monter en gamme, il fallait déjà savoir ce qu'on montait
-  // chercher. C'est un manque à gagner, pas un détail d'affichage.
-  verifie('les formules restent lisibles quand on est abonné',
-    /\{!isExempt && \(/.test(abo),
-    'le seul endroit qui dit ce que contient chaque formule se ferme dès la première souscription')
-
-  // 🔴 MAIS LE GESTE N'EST PAS LE MÊME DES DEUX CÔTÉS, et c'est une question
-  // d'argent : proposer « souscrire » à quelqu'un qui a déjà un abonnement lui
-  // en créerait un SECOND. Un changement de formule passe par le portail, qui
-  // sait faire le prorata.
-  verifie('un abonné est envoyé au portail, pas vers une seconde souscription',
-    /onClick=\{abonne \? onPortail : onClick\}/.test(abo),
-    'un abonné qui clique sur une autre formule souscrirait une deuxième fois')
-
-  verifie('et la carte de sa propre formule ne lui propose rien',
-    /\{actuelle \? \(/.test(abo),
-    'il pourrait « changer » pour la formule qu’il a déjà')
-
-  // ⚠️ ET LES DEUX CARTES SAVENT LAQUELLE EST LA SIENNE. Sans ça, la garde
-  // ci-dessus est vraie et n'a jamais de cas à traiter.
-  verifie('les trois formules savent si elles sont la sienne',
-    (abo.match(/actuelle=\{plan === '/g) || []).length >= 3,
-    'une carte ne se reconnaîtrait pas et proposerait de souscrire à ce qu’il a déjà')
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 EXISTER ÉTAIT ABSENTE DE LA PAGE DES FORMULES (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // Alex : « la formule exister est absente des formules ». L'écran s'appelait
-  // « Choisis ta formule » et n'en montrait que deux, toutes les deux
-  // payantes. Celui qui hésite ne lisait nulle part ce qu'il GARDE s'il ne
-  // prend rien ; celui qui paie ne voyait pas ce qui lui reste s'il arrête.
-  // Le signup, lui, l'affiche depuis toujours : deux écrans du même parcours
-  // ne proposaient pas le même produit.
-  verifie('🔴 la formule gratuite est sur la page des formules',
-    /title="Exister"/.test(abo),
-    'la formule de départ de tout le monde n’est proposée nulle part dans le tableau de bord')
-
-  verifie('et elle vient en premier, comme partout ailleurs',
-    abo.indexOf('title="Exister"') >= 0 &&
-    abo.indexOf('title="Exister"') < abo.indexOf('title="Communiquer"'),
-    'les formules ne se lisent plus du moins cher au plus cher, contrairement à la landing et au signup')
-
-  // 🔴 LE PIÈGE DU ZÉRO, ET IL SE SERAIT VU À L'ÉCRAN. `prixTTC` accepte le
-  // vrai 0 d'Exister, comme il le doit : sans ce garde-fou, la carte annonçait
-  // « 0,00 € HTVA / mois » puis « soit 0,00 € TVA comprise ».
-  verifie('la formule gratuite n’annonce pas une TVA sur zéro',
-    /const ttc = gratuite \? null : prixTTC\(price\)/.test(abo),
-    'la carte afficherait « soit 0,00 € TVA comprise » sous un prix de zéro')
-  verifie('et son prix se dit en mots, pas en euros',
-    /\{gratuite \? 'Gratuit' : euros\(price\)\}/.test(abo),
-    '« 0,00 € » à la place de « Gratuit » : le chiffre fait douter là où le mot rassure')
-
-  // 🔴 ET LE BOUTON DIT LE GESTE VRAI. Descendre à Exister, ce n'est pas
-  // changer de formule, c'est RÉSILIER. « Changer pour cette formule » aurait
-  // envoyé un abonné au portail sans lui dire ce qu'il allait y faire.
-  //
-  // ⚠️ SUR LE CODE DÉPOUILLÉ, parce que le commentaire qui explique pourquoi ce
-  // bouton dit « Résilier » contient le mot « Résilier ». Six gardes ont déjà
-  // verdi sur ma propre prose, d'où `sansProse`.
   const aboNu = sansProse(abo.replace(/\r\n/g, '\n'))
-  verifie('descendre en Exister s’appelle par son nom',
-    /Résilier mon abonnement/.test(aboNu),
-    'un abonné lirait « changer pour cette formule » sur ce qui est une résiliation')
-
-  // ⚠️ ET LA LISTE DE LA GRATUITE NE VEND RIEN QU'ELLE N'A PAS. C'est la
-  // matrice qui tranche (lib/plans.js) : en Exister, `deals`, `commande`,
-  // `rdv`, `paiement_ligne`, `fidelite` et `push_cibles_favoris` valent tous
-  // false. Promettre l'un d'eux ici, c'est vider Communiquer de son sens et
-  // décevoir le jour où il cherche le bouton.
-  {
-    // ⚠️ DÉPOUILLÉE, ELLE AUSSI : le commentaire qui rappelle le plafond du
-    // Good Morning cite « chaque matin » pour dire que c'est Communiquer, et
-    // la garde du dessous cherche exactement ces mots-là.
-    const i = aboNu.indexOf('title="Exister"')
-    const liste = i < 0 ? '' : aboNu.slice(i, aboNu.indexOf(']}', i))
-    verifie('la liste de la formule gratuite est là où on la cherche',
-      i >= 0 && liste.includes('features={['),
-      'la carte a changé de forme : les gardes suivantes ne mesurent plus rien')
-    for (const [quoi, motif] of [
-      ['les deals', /deals?/i], ['la commande en ligne', /commande/i],
-      ['les rendez-vous', /rendez-vous/i], ['le paiement en ligne', /paiement/i],
-      ['la carte de fidélité', /fidélité/i], ['les push', /push/i],
-    ]) {
-      verifie(`la formule gratuite ne promet pas ${quoi}`,
-        !motif.test(liste),
-        'la matrice le réserve à Communiquer ou à Vendre : c’est une promesse que l’écran ne tiendra pas')
-    }
-    // 🔴 ET LE GOOD MORNING Y EST PLAFONNÉ À UNE ACTU PAR SEMAINE, décision
-    // d'Alex du 01/07 contre la cannibalisation. Deux écrans du produit
-    // annonçaient encore « chaque jour ».
-    verifie('et elle dit le plafond du Good Morning',
-      /par semaine/.test(liste) && !/chaque jour|chaque matin/.test(liste),
-      'elle annoncerait une place quotidienne que le code refuse après la première actu de la semaine')
-  }
-
-  // ═════════════════════════════════════════════════════════════════════════
-  // 🔴 LE RETOUR RAMÈNE LÀ D'OÙ L'ON VIENT (22/09)
-  // ═════════════════════════════════════════════════════════════════════════
-  //
-  // On arrive sur cette page par l'onglet « Mon compte », par un email de
-  // facturation ou par un retour de Stripe. Dans les trois cas, c'est « Mon
-  // compte » qu'on veut retrouver ; le lien reposait à l'entrée du tableau de
-  // bord, c'est-à-dire sur les commandes du jour.
-  verifie('le retour ramène à l’onglet « Mon compte »',
-    /href="\/dashboard\?onglet=config&config=compte"/.test(abo),
-    'le commerçant est reposé à l’entrée du tableau de bord, pas là où il était')
+  verifie('la page d’abonnement renvoie vers l’onglet « Mon compte »',
+    /redirect\('\/dashboard\?onglet=config&config=compte'\)/.test(aboNu),
+    'le commerçant arrivé par un ancien lien tomberait sur une page vide ou sur l’accueil')
+  verifie('et elle ne vend plus aucune formule',
+    !/billing\/checkout|handleUpgrade|PlanCard/.test(aboNu))
 
   // 🔴 ET L'ADRESSE DOIT ÊTRE ACCEPTÉE, SINON ELLE REPLIE SUR LE DÉFAUT EN
-  // SILENCE. `CONFIG_VALIDES` refuse toute valeur qu'elle ne connaît pas :
-  // « compte » y manquait depuis la création de l'onglet, le 20/09.
-  {
-    const dash = readFileSync(new URL('../app/dashboard/page.js', import.meta.url), 'utf8')
-    const liste = dash.split('const CONFIG_VALIDES')[1]?.split(']')[0] || ''
-    verifie('l’adresse ?config=compte est acceptée par le tableau de bord',
-      /'compte'/.test(liste),
-      'l’adresse est refusée et repliée sur l’accueil, sans rien dire')
-  }
-
-  // ⚠️ ET LA PAGE PARLE LA LANGUE DU PRODUIT. Tout Yoppaa tutoie ; cette page
-  // vouvoyait, ce qui fait douter d'être encore chez soi.
-  //
-  // 🔴 QUATRE VOUVOIEMENTS AVAIENT SURVÉCU À LA PREMIÈRE PASSE (22/09), dont
-  // « VOTRE FORMULE ACTUELLE » en capitales sur la capture qu'Alex a envoyée,
-  // et une phrase qui mélangeait « Tu as » et « quand vous serez prêt ». La
-  // liste ne cherchait que trois formulations : viser des phrases, c'est
-  // n'attraper que celles qu'on a déjà vues. On vise les mots du vouvoiement.
-  //
-  // ⚠️ SUR LE CODE DÉPOUILLÉ, sinon les commentaires qui citent les anciennes
-  // phrases pour expliquer la correction font rougir la garde.
-  for (const motif of [/\b[Vv]otre\b/, /\b[Vv]os\b/, /\bVous \w+ez\b/, /\bvous serez\b/,
-                       /reconnectez-vous/, /contactez-nous/]) {
-    verifie(`la page d’abonnement ne vouvoie plus (${motif.source})`,
-      !motif.test(aboNu),
-      'le reste du produit tutoie : le commerçant croit changer de site')
-  }
-  // ⚠️ ET ELLE ANNONCE SON ÉCRAN DE DÉPART, comme « Mon compte » le fait.
-  verifie('la page d’abonnement annonce son propre retour',
-    /retour: 'abonnement'/.test(abo),
-    'les deux écrans retomberaient sur le même retour, dont un faux')
-  }
+  // SILENCE. `CONFIG_VALIDES` refuse toute valeur qu'elle ne connaît pas.
+  const dash = readFileSync(new URL('../app/dashboard/page.js', import.meta.url), 'utf8')
+  const liste = dash.split('const CONFIG_VALIDES')[1]?.split(']')[0] || ''
+  verifie('l’adresse ?config=compte est acceptée par le tableau de bord',
+    /'compte'/.test(liste),
+    'l’adresse est refusée et repliée sur l’accueil, sans rien dire')
 }
-
 
 // ═══ 8ter) LES COORDONNÉES DE FACTURATION, ET LEUR ALLER-RETOUR STRIPE ══════
 //

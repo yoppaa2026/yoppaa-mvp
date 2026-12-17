@@ -55,53 +55,36 @@ const SIGNUP = 'app/signup/page.js'
 const ABO = 'app/dashboard/abonnement/page.js'
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : le palier de tous retombe sur le forfait écrit en base",
+    fichier: 'lib/plans.js',
+    de: "  if (OFFRE_UNIQUE) return PALIER_OFFRE_UNIQUE",
+    vers: "  if (false) return PALIER_OFFRE_UNIQUE" },
+  { nom: "🔴 OFFRE UNIQUE : l’IA de tous monte à Sonnet et 200 textes",
+    fichier: 'lib/plans.js',
+    de: "    return rangPlan(choisi) > rangPlan(PLAN_IA_ESSAI_MAX) ? choisi : PLAN_IA_ESSAI_MAX",
+    vers: "    return 'vendre'" },
+  { nom: "🔴 OFFRE UNIQUE : l’inscription réécrit le forfait",
+    fichier: 'app/signup/page.js',
+    de: "      .update({ categorie })",
+    vers: "      .update({ categorie, plan })" },
+
   // ─── LA FIDELITE, LE FIL QU ALEX A TIRE ─────────────────────────────────
-  { nom: '🔴 LE DEFAUT D ORIGINE : Communiquer retait la carte au comptoir qu il paie',
-    fichier: SIGNUP,
-    de: "'Carte de fidélité au comptoir : le GSM de ton client suffit',",
-    vers: "'Une audience qui te suit'," },
-
-  { nom: '🔴 le meme silence sur l ecran ou un commercant deja inscrit change de formule',
-    fichier: ABO,
-    de: "'Carte de fidélité au comptoir : le GSM de ton client suffit',",
-    vers: "'Une audience qui te suit'," },
-
   // ⚠️ ET CE QUE VENDRE AJOUTE. Sans cette ligne, corriger Communiquer viderait
   // Vendre de son argument au lieu de corriger le mensonge.
-  { nom: '🔴 Vendre ne dit plus ce qu il ajoute : la fidelite automatique disparait',
-    fichier: SIGNUP,
-    de: "'La fidélité se crédite toute seule à chaque vente',",
-    vers: "'Carte de fidélité, bons cadeaux, export comptable'," },
-
-  { nom: '🔴 idem sur l ecran d abonnement : « Fidelite configurable » revient',
-    fichier: ABO,
-    de: "'La fidélité se crédite toute seule à chaque vente',",
-    vers: "'Fidélité configurable'," },
-
   // 🔴 LE GLOSSAIRE EST SUR LA MEME PAGE QUE LES CARTES. Son badge disait
   // « Inclus avec Vendre » a dix centimetres d une carte qui dit l inverse.
   // ⚠️ L ANCRE PORTE LE TITRE AVEC LE BADGE, sur UNE seule ligne. Le glossaire
   // compte sept `plan: 'communiquer'` : une ancre posee sur le badge seul
   // viserait la premiere entree venue et ne prouverait rien.
-  { nom: '🔴 le glossaire rebadge la fidelite sur Vendre, sous une carte qui dit Communiquer',
-    fichier: SIGNUP,
-    de: "titre: 'Carte de fidélité', plan: 'communiquer',",
-    vers: "titre: 'Carte de fidélité', plan: 'vendre'," },
+  // ⚠️ RETIRÉE LE 17/12 (offre unique) : « le glossaire rebadge la fidélité sur
+  // Vendre ». Le glossaire n'affiche plus que la pastille « En construction »
+  // (`f.plan === 'bientot'`) : changer le palier d'une entrée ne change plus
+  // rien à l'écran. Mutant ÉQUIVALENT, retiré plutôt que gardé vert.
 
   // ─── LE GOOD MORNING EN EXISTER ─────────────────────────────────────────
-  { nom: '🔴 le gratuit reannonce une place quotidienne, contre le plafond d une actu par semaine',
-    fichier: SIGNUP,
-    de: "'Une actu par semaine, publiée dans le Good Morning de ta commune',",
-    vers: "'Tu apparais chaque jour dans Good Morning Yoppers'," },
-
   // 🔴 ET LE GLOSSAIRE DE LA MEME PAGE, qui le promettait encore le 22/09 a
   // quelques centimetres de la carte corrigee.
-  { nom: '🔴 le glossaire du signup repromet une actu par jour en Exister',
-    fichier: SIGNUP,
-    de: 'Exister : 1 actu basique par semaine',
-    vers: 'Exister : 1 actu basique par jour',
-    garde: 'et le glossaire de la même page non plus' },
-
   // ─── 22/09 : LES DEUX ECRANS PROMETTENT LA MEME FORMULE GRATUITE ────────
   //
   // 🔴 C EST LA LECON DES QUATRE LISTES DIVERGENTES : ce n est pas la premiere
@@ -110,46 +93,15 @@ const MUTATIONS = [
   // formule exister est absente des formules », Alex) : elle doit vivre
   // attachee a celle du signup, sinon un commercant lit deux promesses selon
   // qu il s inscrit ou qu il est deja la.
-  { nom: '🔴 la carte Exister du tableau de bord derive de celle du signup',
-    fichier: ABO,
-    de: "                  'Tes statistiques : vues, favoris, signaux',",
-    vers: "                  'Tes statistiques détaillées : audience et engagement',",
-    garde: 'les deux écrans promettent exactement la même formule Exister' },
-
-  { nom: '⚠️ la carte Exister du tableau de bord n est plus reperable',
-    fichier: ABO,
-    de: '                title="Exister"',
-    vers: '                title="Exister "',
-    garde: 'la carte Exister du tableau de bord est là où on la cherche' },
-
   // ─── LES CLES MORTES ────────────────────────────────────────────────────
   //
   // ⚠️ ON LES REMET DANS UNE LISTE DE FORFAIT, pas n importe ou : le glossaire
   // du signup a le droit d annoncer la newsletter « En construction », et la
   // garde doit continuer de le permettre. C est ce qui l a fait rougir a tort
   // a sa premiere version.
-  { nom: '🔴 l ecran d abonnement revend la newsletter ciblee, que rien n implemente',
-    fichier: ABO,
-    de: "'Alertes urgentes sur ta fiche : fermeture, rupture',",
-    vers: "'Newsletter ciblée'," },
-
-  { nom: '🔴 il revend la segmentation des favoris, qu aucune ligne ne lit',
-    fichier: ABO,
-    de: "'Tes statistiques détaillées : audience et engagement',",
-    vers: "'Segmentation des favoris'," },
-
-  { nom: '🔴 il revend l IA avancee, cle morte de la matrice',
-    fichier: ABO,
-    de: "'Export comptable',",
-    vers: "'IA avancée (rédaction, segmentation, benchmarking)'," },
-
   // 🔴 ET LE COMPTEUR, PARCE QU UNE BOUCLE VIDE SE LIT « TOUT VA BIEN ». Les
   // gardes de cles mortes parcourent les listes reperees par leurs bornes : si
   // une borne disparait, elles ne mesurent plus rien et ne le disent pas.
-  { nom: '🔴 PLAN_CONFIG est renomme : les gardes de cles mortes ne visent plus rien',
-    fichier: SIGNUP,
-    de: 'const PLAN_CONFIG = {',
-    vers: 'const PLAN_CONFIG_CARTES = {' },
 ]
 
 const lancer = () => {

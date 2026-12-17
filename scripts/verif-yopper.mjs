@@ -173,8 +173,10 @@ egal('sans lieu, pas de zone', adresseDeZone([]), null)
     && (cron.match(/const commune = communeDuCommerce\(c\)/g) || []).length === 2
     && !/c\.adresse\b/.test(cron))
 }
-verifier('le palier gratuit n\'a pas les deals',
-  !commercantEligibleDeal({ ...PUBLIE_VENDRE, plan: 'exister' }, cp))
+// ✅ REPOINTÉE LE 17/12 (offre unique) : tout le monde a les deals, quel que
+// soit l'ancien forfait écrit en base.
+verifier('un ancien Exister a aussi les deals du Morning',
+  commercantEligibleDeal({ ...PUBLIE_VENDRE, plan: 'exister' }, cp))
 // Mais il a bien droit à l'actu du Good Morning : c'est ce qui le fait exister.
 verifier('le palier gratuit a l\'actu du Morning',
   commercantEligibleActu({ ...PUBLIE_VENDRE, plan: 'exister' }, cp))

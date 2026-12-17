@@ -41,6 +41,8 @@ const BOULANGERIE = {
   id: 'b', nom: 'Le Fournil', categorie: 'alimentaire', plan: 'vendre', created_at: '2026-01-01',
   logo_url: 'https://x/logo.png', description: 'Pain au levain et viennoiseries du matin.',
   horaires_detail: HORAIRES, accepte_paiement_cash: true, stripe_account_charges_enabled: false,
+  // ✅ 17/12 (offre unique) : elle VEND, donc son paiement lui est demandé.
+  commande_actif: true,
   statut: 'valide', statut_publication: 'en_attente',
 }
 const bilan = (c, nbCatalogue = 5, nbPhotos = 3, nbLieuxSitues = 1) => ficheComplete({ commercant: c, nbCatalogue, nbPhotos, nbLieuxSitues, maintenant: MAINTENANT })
@@ -130,11 +132,17 @@ const manque = (b) => b.manquants.map(k => k.cle).join(',')
   v('ni Stripe ni sur place : il manque le paiement', manque(bilan(rien)) === 'paiement')
   v('Stripe seul suffit', bilan({ ...rien, stripe_account_charges_enabled: true }).complet === true)
   v('sur place seul suffit', bilan({ ...rien, accepte_paiement_cash: true }).complet === true)
-  // 🔴 EN EXISTER, RIEN NE S'ENCAISSE PAR YOPPAA : exiger un paiement, ce serait
-  // interdire la publication pour toujours.
-  const exister = { ...rien, plan: 'exister' }
-  v('en Exister, le paiement n est pas demandé', paiementRequis(exister, MAINTENANT) === false && bilan(exister).complet === true, cles(bilan(exister)))
-  v('en Communiquer non plus', bilan({ ...rien, plan: 'communiquer' }).complet === true)
+  // ✅ REPOINTÉES LE 17/12 (offre unique, Alex au tableau) : tout le monde a le
+  // droit d'encaisser, donc le paiement se demande à qui VEND (commande,
+  // rendez-vous, livraison ou bons allumés). Celui qui ne veut que sa page est
+  // publié sans rien régler, quel que soit son ancien forfait.
+  const pageSeule = { ...rien, plan: 'exister', commande_actif: false, rdv_actif: false, livraison_actif: false, bons_cadeaux_actif: false }
+  v('qui ne vend rien n a pas de paiement à régler', paiementRequis(pageSeule, MAINTENANT) === false && bilan(pageSeule).complet === true, cles(bilan(pageSeule)))
+  v('une colonne absente n exige pas de paiement', paiementRequis({ ...rien, commande_actif: undefined, rdv_actif: undefined, livraison_actif: undefined, bons_cadeaux_actif: undefined }, MAINTENANT) === false)
+  for (const inter of ['commande_actif', 'rdv_actif', 'livraison_actif', 'bons_cadeaux_actif']) {
+    v(`qui allume ${inter} doit régler son paiement, même ancien Exister`,
+      manque(bilan({ ...pageSeule, [inter]: true })) === 'paiement')
+  }
   // La boutique : la règle est celle du tunnel (lib/modes-paiement.js).
   const boutique = { ...rien, categorie: 'detail' }
   v('boutique au retrait, paiement au magasin : suffit',
@@ -347,7 +355,8 @@ const manque = (b) => b.manquants.map(k => k.cle).join(',')
   // 🔴 CE QU'IL FAUT AVOIR SOUS LA MAIN, DIT EN PREMIER (Alex, 29/09) : le
   // contrôle d'identité arrive à la dernière étape, c'est là qu'on abandonne.
   const iAvant = signup.indexOf('Avant de commencer, garde ceci sous la main')
-  const iOffre = signup.indexOf('La formule <span style={{ color: T.light }}>Exister</span> est gratuite à vie.')
+  // ⚠️ REPOINTÉE LE 17/12 : le bandeau de l'offre dit désormais Yoppaa Pro.
+  const iOffre = signup.indexOf('<span style={{ color: T.light }}>{NOM_OFFRE}</span> : tout est inclus, pour tous.')
   const iCompte = signup.indexOf('<Card titre="Ton compte">')
   v('l inscription annonce les papiers AVANT tout le reste de la première page',
     iAvant > 0 && iAvant < iOffre && iAvant < iCompte)

@@ -20,6 +20,12 @@ const chemin = (f) => `${RACINE}/${f}`
 const BANC = 'verif:acces'
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : la page d’abonnement relit un commerce",
+    fichier: 'app/dashboard/abonnement/page.js',
+    de: "  redirect('/dashboard?onglet=config&config=compte')",
+    vers: "  supabase.from('commercants').select('id'); redirect('/dashboard?onglet=config&config=compte')" },
+
   { nom: '🔴 la suppression ne sait plus QUI la demande',
     fichier: 'app/api/admin/commercants/route.js',
     de: '  return { admin, user }',
@@ -275,16 +281,6 @@ const MUTATIONS = [
     fichier: 'app/admin/page.js',
     de: '      const fermees = await fermerImpersonationServeur(supabase, { toutes: true })',
     vers: '      const fermees = true' },
-
-  { nom: '🔴 la page Abonnement rouvre un commerce qui n est pas le sien',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: ".eq('id', savedId).eq('auth_user_id', user.id)",
-    vers: ".eq('id', savedId)" },
-
-  { nom: '🔴 la page Abonnement ne demande plus au serveur',
-    fichier: 'app/dashboard/abonnement/page.js',
-    de: '        const verdict = await verifierImpersonation(supabase, imp)',
-    vers: '        const verdict = { ok: true }' },
 
   { nom: '🔴 la route accepte sans appliquer la regle',
     fichier: 'app/api/admin/impersonate-verifier/route.js',

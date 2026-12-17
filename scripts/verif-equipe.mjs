@@ -74,7 +74,9 @@ const membre = (o = {}) => ({
   v('🔴 la matrice : Vendre seulement', PLAN_FEATURES.vendre.equipe === true
     && PLAN_FEATURES.communiquer.equipe === false && PLAN_FEATURES.exister.equipe === false)
   v('Vendre a une équipe', commerceAUneEquipe(VENDRE, MAINTENANT) === true)
-  v('🔴 Exister n’en a pas', commerceAUneEquipe(EXISTER, MAINTENANT) === false)
+  // ✅ REPOINTÉES LE 17/12 (offre unique) : l'équipe est incluse pour tous ;
+  // seule la validation du commerce la ferme encore.
+  v('un ancien Exister a aussi une équipe', commerceAUneEquipe(EXISTER, MAINTENANT) === true)
   v('🔴 un commerce non validé n’en a pas', commerceAUneEquipe({ ...VENDRE, statut: 'en_attente' }, MAINTENANT) === false)
   v('sans commerce, rien', commerceAUneEquipe(null, MAINTENANT) === false)
 }
@@ -83,7 +85,7 @@ const membre = (o = {}) => ({
 {
   const base = { commercant: VENDRE, membres: [], email: 'Julie@Exemple.be ', prenom: 'Julie', droits: cases({ agenda: true }), emailPatron: VENDRE.email, maintenant: MAINTENANT }
   v('une invitation normale passe', refusInvitation(base) === null, refusInvitation(base))
-  v('🔴 hors Vendre : refusée', refusInvitation({ ...base, commercant: EXISTER }) !== null)
+  v('un ancien Exister peut inviter aussi', refusInvitation({ ...base, commercant: EXISTER }) === null)
   v('une adresse invalide : refusée', refusInvitation({ ...base, email: 'julie@' }) !== null && !adresseValable('pas une adresse'))
   v('sans prénom : refusée', refusInvitation({ ...base, prenom: '  ' }) !== null)
   v('🔴 le patron ne s’invite pas lui-même (casse ignorée)', refusInvitation({ ...base, email: 'PATRON@exemple.be' }) !== null)
@@ -118,7 +120,8 @@ const membre = (o = {}) => ({
   v('sa case ouvre son geste', peutAgir({ membre: m, commercant: VENDRE, droit: 'agenda', maintenant: MAINTENANT }) === true)
   v('🔴 une case non cochée ferme le geste', peutAgir({ membre: m, commercant: VENDRE, droit: 'argent', maintenant: MAINTENANT }) === false)
   v('🔴 un autre commerce : refusé', peutAgir({ membre: m, commercant: { ...VENDRE, id: 'c2' }, droit: 'agenda', maintenant: MAINTENANT }) === false)
-  v('🔴 un commerce sorti de Vendre coupe toute l’équipe', peutAgir({ membre: m, commercant: EXISTER, droit: 'agenda', maintenant: MAINTENANT }) === false)
+  v('un ancien Exister garde son équipe (offre unique)', peutAgir({ membre: m, commercant: EXISTER, droit: 'agenda', maintenant: MAINTENANT }) === true)
+  v('🔴 un commerce non validé coupe toute l’équipe', peutAgir({ membre: m, commercant: { ...VENDRE, statut: 'en_attente' }, droit: 'agenda', maintenant: MAINTENANT }) === false)
   v('🔴 un droit inconnu lève au lieu de répondre', leve(() => peutAgir({ membre: m, commercant: VENDRE, droit: 'admin', maintenant: MAINTENANT })))
   const livreur = membre({ ...cases({ livraisons: true }) })
   v('🔴 un livreur ne voit pas l’agenda', peutAgir({ membre: livreur, commercant: VENDRE, droit: 'agenda', maintenant: MAINTENANT }) === false)
@@ -135,7 +138,7 @@ const membre = (o = {}) => ({
   v('🔴 une invitation expirée ne s’accepte pas', refusAcceptation({ membre: { ...invite, invitation_expire_le: HIER }, commercant: VENDRE, user: julie, maintenant: MAINTENANT }) !== null)
   v('🔴 une invitation déjà utilisée non plus', refusAcceptation({ membre: { ...invite, statut: 'actif' }, commercant: VENDRE, user: julie, maintenant: MAINTENANT }) !== null)
   v('🔴 le patron n’entre pas dans sa propre équipe', refusAcceptation({ membre: { ...invite, email: 'patron@exemple.be' }, commercant: VENDRE, user: { id: 'patron', email: 'patron@exemple.be' }, maintenant: MAINTENANT }) !== null)
-  v('🔴 un commerce sorti de Vendre ne recrute plus', refusAcceptation({ membre: invite, commercant: EXISTER, user: julie, maintenant: MAINTENANT }) !== null)
+  v('un ancien Exister recrute aussi (offre unique)', refusAcceptation({ membre: invite, commercant: EXISTER, user: julie, maintenant: MAINTENANT }) === null)
   v('un accès déjà terminé ne s’ouvre pas', refusAcceptation({ membre: { ...invite, expire_le: HIER }, commercant: VENDRE, user: julie, maintenant: MAINTENANT }) !== null)
   v('sans invitation, un refus lisible', typeof refusAcceptation({ membre: null, commercant: null, user: julie, maintenant: MAINTENANT }) === 'string')
   v('invitationOuverte suit la date', invitationOuverte(invite, MAINTENANT) === true && invitationOuverte({ ...invite, invitation_expire_le: HIER }, MAINTENANT) === false)
@@ -321,7 +324,7 @@ const membre = (o = {}) => ({
   const portes = page.match(/\{equipeOuverte && \(\s*<button onClick=\{\(\) => ouvrirConfig\('equipe'\)\}/g) || []
   v('une porte « Mon équipe » dans chacune des deux barres', portes.length === 2, `${portes.length} trouvée(s)`)
   v('« Mon équipe » ne s’ouvre que derrière la règle', (page.match(/ouvrirConfig\('equipe'\)/g) || []).length === portes.length)
-  v('le pied l’ouvre pour Vendre, pas pour Exister', commerceAUneEquipe(VENDRE, MAINTENANT) === true && commerceAUneEquipe(EXISTER, MAINTENANT) === false)
+  v('le pied l’ouvre pour tous, ancien forfait ou pas (offre unique)', commerceAUneEquipe(VENDRE, MAINTENANT) === true && commerceAUneEquipe(EXISTER, MAINTENANT) === true)
 
   const ecran = code('app/dashboard/TabEquipe.js')
   v('🔴 l’écran ne touche jamais la base', !/supabase\.from\(/.test(ecran) && !/from '@\/lib\/supabase'/.test(ecran))

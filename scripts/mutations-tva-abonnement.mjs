@@ -33,6 +33,24 @@ const SIGNUP  = 'app/signup/page.js'
 const CONCOURS = 'app/concours/page.js'
 
 const MUTATIONS = [
+  // ✅ 17/12 : L’OFFRE UNIQUE YOPPAA PRO (tout pour tous, seuil, prix, cadeau).
+  { nom: "🔴 OFFRE UNIQUE : la TVA est de nouveau brandie au moment de l’hésitation",
+    fichier: 'app/signup/page.js',
+    de: "s’ajoute sur sa facture.",
+    vers: "s’ajoutera au moment du paiement." },
+  { nom: "🔴 OFFRE UNIQUE : la date du cadeau est recopiée dans l’encart",
+    fichier: 'app/signup/page.js',
+    de: "🎁 {phraseCadeau()}</span>",
+    vers: "🎁 Jusqu’au 28 février, tout est offert.</span>" },
+  { nom: "🔴 OFFRE UNIQUE : le balisage Google annonce de nouveau une formule",
+    fichier: 'lib/seo-landing.js',
+    de: "    name: NOM_OFFRE,",
+    vers: "    name: 'Vendre'," },
+  { nom: "🔴 OFFRE UNIQUE : le hero n’a plus l’offre chiffrée",
+    fichier: 'app/components/LandingReveal.js',
+    de: "Au-delà, {prixAuDela()} pour le mois, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou",
+    vers: "Au-delà, un prix fixe pour le mois, que tu en serves beaucoup ou" },
+
   // ─── LE CALCUL ──────────────────────────────────────────────────────────
   // ⚠️ MUTER LA CONSTANTE MESURE DEUX CHOSES A LA FOIS : que les montants en
   // descendent vraiment, et que personne n a recopie 121 en dur dans le calcul
@@ -142,23 +160,8 @@ const MUTATIONS = [
     vers: '    const tvaBelge = undefined' },
 
   // ─── L ECRAN ────────────────────────────────────────────────────────────
-  { nom: '🔴 LA PROMESSE D ORIGINE REVIENT : une TVA « selon votre pays » que rien ne calcule',
-    fichier: PAGE,
-    de: 'Les prix sont HTVA : la TVA belge de {TVA_ABONNEMENT_POURCENT} % s&rsquo;ajoute au moment du paiement.',
-    vers: 'Tous les prix sont HTVA. La TVA applicable sera ajoutée au moment du paiement selon votre pays et votre statut TVA.' },
-
   // ⚠️ LE TAUX RECOPIE. La garde doit resister au fait que le nom de la
   // constante reste dans l import : c est le piege du mot trouve ailleurs.
-  { nom: '🔴 le taux est recopie en dur dans la page, et il cessera de suivre la facture',
-    fichier: PAGE,
-    de: 'la TVA belge de {TVA_ABONNEMENT_POURCENT} % s&rsquo;ajoute',
-    vers: 'la TVA belge de 21 % s&rsquo;ajoute' },
-
-  { nom: '⚠️ le montant reellement debite disparait de la carte',
-    fichier: PAGE,
-    de: '          soit {euros(ttc)} TVA comprise',
-    vers: '          soit {euros(ttc)} hors taxes' },
-
   // ─── AUCUNE CARTE NULLE PART (decision d Alex, 21/09) ───────────────────
   //
   // 🔴 CE LOT MESURE UNE ABSENCE, ET C EST LE PIRE GENRE DE DEFAUT. Stripe
@@ -188,33 +191,8 @@ const MUTATIONS = [
   // ⚠️ ON MUTE UNE SEULE DES DEUX NOTES, et c est tout l interet : une garde
   // qui CHERCHE la phrase la trouverait sur l autre forfait et resterait verte.
   // C est le piege du mot trouve ailleurs, attrape en COMPTANT.
-  { nom: '🔴 un seul des deux forfaits payants porte la note : l autre continue de faire reculer',
-    fichier: SIGNUP,
-    de: 'note: NOTE_SANS_CARTE,',
-    vers: "note: 'Sans engagement, résiliable en 1 clic'," },
-
-  { nom: '🔴 la note repasse au vocabulaire d abonnement, qui suppose l abonnement qui fait peur',
-    fichier: SIGNUP,
-    de: 'Aucune carte demandée.',
-    vers: 'Sans engagement.' },
-
   // 🔴 SANS LA SORTIE NOMMEE, « aucune carte » se lit comme un piege : il
   // manque ce qui arrive s il ne veut pas continuer.
-  { nom: '🔴 la sortie n est plus nommee : il ne sait plus qu il garderait sa fiche',
-    fichier: SIGNUP,
-    de: 'tu repasses en Exister et tu gardes ta fiche',
-    vers: 'tu peux résilier en un clic' },
-
-  { nom: '🔴 le prix reprend le dessus : l oeil retombe sur le montant au lieu de l offre',
-    fichier: SIGNUP,
-    de: 'puis {euros(p.mensuel)} HTVA/mois',
-    vers: '{euros(p.mensuel)} HTVA/mois' },
-
-  { nom: '🔴 LA PHRASE D ORIGINE REVIENT : un paiement brandi au moment de l hesitation',
-    fichier: SIGNUP,
-    de: 's’ajoutera sur la première facture',
-    vers: 's’ajoutera au moment du paiement' },
-
   // ⚠️ MEME PIEGE QUE SUR LA PAGE D ABONNEMENT : le nom de la constante reste
   // dans l import, donc une garde qui se contente de le chercher reste verte.
   { nom: '🔴 le taux de l inscription est recopie en dur, il cessera de suivre la facture',
@@ -236,11 +214,6 @@ const MUTATIONS = [
 
   // ⚠️ LE SOUS-TITRE GRIS QUI REVIENT PAR-DESSUS : deux blocs qui disent la
   // meme chose, dont un que personne ne lit. La situation d avant, en pire.
-  { nom: '🔴 le sous-titre gris revient sur une carte qui porte deja son encart',
-    fichier: SIGNUP,
-    de: '<Card titre="Choisis ta formule">',
-    vers: '<Card titre="Choisis ta formule" sous="Tu pourras changer plus tard depuis ton tableau de bord.">' },
-
   // 🔴 LA PROMESSE FAUSSE. Verifie le 21/09 : la colonne `categorie` n est
   // ecrite NULLE PART dans le tableau de bord, seule l equipe peut la corriger.
   { nom: '🔴 l ecran laisse croire qu une categorie se corrige toute seule',
@@ -260,11 +233,6 @@ const MUTATIONS = [
   // ⚠️ LA DATE RECOPIEE DANS L ENCART. `libelleDernierJourGratuit` sert deja
   // sur les pastilles des cartes : une garde qui se contenterait de chercher le
   // nom resterait verte. Elle vise la tranche de l encart.
-  { nom: '🔴 la date de l encart est recopiee a la main',
-    fichier: SIGNUP,
-    de: 'Jusqu’au {libelleDernierJourGratuit()} inclus, les trois formules',
-    vers: 'Jusqu’au 8 janvier 2027 inclus, les trois formules' },
-
   // 🔴 LE SOUS-TITRE QUI A PERDU ICONIC : il promettait une capacite la ou il
   // devait nommer un metier. En corriger deux sur trois laisserait justement la
   // porte par laquelle elle est passee.

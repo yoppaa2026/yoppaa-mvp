@@ -919,39 +919,28 @@ const egal = (nom, obtenu, attendu) =>
     && /svgEnPng[\s\S]{0,200}await svgEnToile/.test(ex)
     && /feuillesEnPdf[\s\S]{0,900}await svgEnToile/.test(ex))
 
-  // ══ LES TROIS FORMULES SUR LE PAPIER ══
+  // ══ L'OFFRE UNIQUE SUR LE PAPIER (17/12) ══
   //
-  // 🔴 UN TARIF RECOPIÉ SUR UN PAPIER PLASTIFIÉ NE SE CORRIGE PLUS. Les prix
-  // sont paramétrables par variable d'environnement dans `lib/plans.js` : les
-  // écrire en dur ici donnerait deux sources de vérité, et c'est celle qu'on ne
-  // peut pas mettre à jour qui se retrouverait chez le commerçant.
+  // ✅ Offre unique (Alex, 17/12) : plus de grille de trois formules, un bloc
+  // « Tout est inclus, pour tous » et le grand chiffre du SEUIL, qui reste vrai
+  // après février. 🔴 UN CHIFFRE RECOPIÉ SUR UN PAPIER PLASTIFIÉ NE SE CORRIGE
+  // PLUS : le seuil et le prix descendent de `lib/offre.js`.
   {
     const kit = lireCode('app/brand-kit/commercant/page.js')
-    verifie('🔴 les tarifs viennent de lib/plans.js, ils ne sont pas recopiés',
-      /getPrixPlan\('communiquer'\)\.mensuel/.test(kit) && /getPrixPlan\('vendre'\)\.mensuel/.test(kit))
-    verifie('🔴 et aucun montant d’abonnement n’est écrit en dur',
-      !/19[.,]90|49[.,]90/.test(kit), (kit.match(/19[.,]90|49[.,]90/g) || []).join(' '))
-    // ⚠️ ANCRÉES SUR LE BLOC, PAS SUR LA MISE EN FORME. Écrites pour la version
-    // où les trois formules étaient empilées, elles ont rougi dès qu'on les a
-    // mises en un seul paragraphe. Une garde qui recopie un format rougit sur
-    // une amélioration légitime, et on finit par la desserrer au lieu de
-    // l'écouter. On mesure : les deux prix et le HTVA voyagent ENSEMBLE.
-    // ⚠️ REPOINTÉE LE 14/10 : les trois formules ont quitté le socle du recto
-    // pour leur propre bloc au verso (kit par segment, base commune).
-    const i = kit.indexOf("{ nom: 'Exister', prix: 'Gratuit'")
-    const socle = i === -1 ? '' : kit.slice(i, i + 900)
-    verifie('le bloc des formules existe', socle.length > 200, String(socle.length))
-    // ⚠️ HTVA DANS LE MÊME BLOC QUE LES PRIX. On s'adresse à des professionnels :
-    // un prix TTC sous-entendu serait un piège, et le papier engage.
-    verifie('🔴 les deux tarifs et le HTVA sont dans le même bloc',
-      /getPrixPlan\('communiquer'\)[\s\S]*getPrixPlan\('vendre'\)[\s\S]*HTVA/.test(socle))
-    // Les trois formules portent leurs vrais noms, ceux de lib/plans.js.
-    for (const nom of ['Exister', 'Communiquer', 'Vendre']) {
-      verifie(`la formule ${nom} est nommée`, socle.includes(nom))
+    verifie('🔴 le seuil et le prix viennent de lib/offre.js, ils ne sont pas recopiés',
+      /from '@\/lib\/offre'/.test(kit) && /\{SEUIL_GRATUIT_MOIS\}/.test(kit) && /\{prixAuDela\(\)\}/.test(kit))
+    verifie('🔴 et aucun montant n’est écrit en dur',
+      !/19[.,]90|49[.,]90|39\s*€|\b60 commandes/.test(kit), (kit.match(/19[.,]90|49[.,]90|39\s*€/g) || []).join(' '))
+    const i = kit.indexOf('Tout est inclus, pour tous</p>')
+    const bloc = i === -1 ? '' : kit.slice(i, i + 1400)
+    verifie('le bloc « Tout est inclus » existe', bloc.length > 200, String(bloc.length))
+    for (const nom of ['Être trouvé', 'Prendre et encaisser', 'Faire revenir']) {
+      verifie(`la famille « ${nom} » est nommée`, bloc.includes(`nom: '${nom}'`))
     }
-    // ⚠️ « GRATUIT À VIE » EST UN ENGAGEMENT : il doit rester vrai dans le code.
-    verifie('🔴 « gratuit à vie » correspond bien au plan Exister de lib/plans.js',
-      getPrixPlan('exister').mensuel === 0, String(getPrixPlan('exister').mensuel))
+    verifie('🔴 plus aucun nom de formule sur le papier',
+      !/'(Exister|Communiquer|Vendre)'/.test(kit) && !/\b(Exister|Communiquer)\b/.test(kit))
+    verifie('🔴 le grand chiffre est le seuil, qui dure, pas une date',
+      /fontSize: '52pt'[^\n]*>\{SEUIL_GRATUIT_MOIS\}<\/span>/.test(kit))
   }
 
   // ══ 🔴 AUCUN APLAT PÂLE SUR CE QUI S'IMPRIME (29/08, vu par Alex) ══
@@ -1008,15 +997,19 @@ const egal = (nom, obtenu, attendu) =>
     // est donc permise, mais LUE DANS LA RÈGLE, jamais écrite à la main.
     verifie('🔴 aucune date de fin de gratuité écrite à la main, ni sur l’A4 ni sur la carte',
       !/8 janvier|9 janvier|28 février|1er mars/.test(kit))
-    verifie('la date de l’offre vient de la règle, et bascule seule le 1er février',
+    // ✅ REPOINTÉES LE 17/12 (offre unique) : le cadeau se dit avec la date lue
+    // dans la règle, et s'éteint seul le 1er mars (`avantDebutCompte`) ;
+    // ensuite, le papier dit la règle du seuil, lue dans lib/offre.js.
+    verifie('la date de l’offre vient de la règle, et bascule seule le 1er mars',
       (kit.match(/DERNIER_JOUR\(\)/g) || []).length >= 4 && (kit.match(/REGIME\(\)/g) || []).length >= 4
-        && /libelleDernierJourGratuit\(/.test(kit) && /estRegimeLancement\(\)/.test(kit))
-    verifie('🔴 les jours offerts viennent de la règle, partout où ils sont dits',
-      (kit.match(/\{ESSAI_JOURS_MINIMUM\} jours offerts/g) || []).length >= 3)
+        && /libelleDernierJourGratuit\(/.test(kit) && /const REGIME = \(\) => avantDebutCompte\(\)/.test(kit))
+    verifie('🔴 après le cadeau, le papier dit le seuil, lu dans la règle',
+      (kit.match(/gratuit jusqu&rsquo;à \{SEUIL_GRATUIT_MOIS\}/gi) || []).length >= 3)
     verifie('🔴 plus de délai inventé (« cinq minutes »)', !/cinq minutes/.test(kit))
-    verifie('🔴 le Good Morning se dit avec sa cadence : chaque semaine en Exister',
-      /'Ta place chaque semaine dans le Good Morning Yoppers'/.test(kit)
-      && /'Ta place chaque matin dans le Good Morning Yoppers'/.test(kit))
+    // ✅ REPOINTÉE LE 17/12 : plus de cadence par formule, le Good Morning est
+    // inclus pour tous ; on garde qu'aucune cadence par formule ne revienne.
+    verifie('🔴 le Good Morning ne promet plus de cadence par formule',
+      /'Ta place dans le Good Morning Yoppers'/.test(kit) && !/chaque semaine dans le Good Morning/.test(kit))
     verifie('🔴 aucun compte d’habitants inventé', !/\d+ habitants? (ont|aimeraient)/.test(kit))
     // 🔴 Alex, 14/10 : « le ticket à compléter sur un flyer plastifié, pas
     // utile et pas pertinent ». Un papier plastifié ne se REMPLIT pas.

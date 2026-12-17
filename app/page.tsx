@@ -2,6 +2,7 @@ import { getLandingMode } from '@/lib/landing-mode'
 import { resolveReferentNom } from '@/lib/kit-resolve'
 // « le 1er octobre 2026 » ou « très bientôt » tant que l'ouverture est à confirmer.
 import { quandOuverture, avantLancement } from '@/lib/lancement'
+import { SEUIL_GRATUIT_MOIS } from '@/lib/offre'
 
 // La fin de la description de la landing : la date tant qu'on est avant
 // l'ouverture, ce qu'on peut faire une fois ouvert.
@@ -33,7 +34,8 @@ export async function generateMetadata() {
       // ✅ APRÈS L'OUVERTURE (14/10) : « Lancement le … » serait resté dans
       // Google des semaines après la date. La page est dynamique, la phrase
       // bascule d'elle-même.
-      description: `L'app belge des commerces de quartier : Click & Collect, rendez-vous en ligne, deals du jour. 0% de commission Yoppaa pour les commerçants. ${finDescription()}`,
+      // ✅ Offre unique (17/12) : l'offre se lit dès le résultat Google.
+      description: `L'app belge des commerces de quartier : Click & Collect, rendez-vous en ligne, deals du jour. Pour les commerçants, tout est inclus, gratuit jusqu'à ${SEUIL_GRATUIT_MOIS} commandes par mois, 0 % de commission Yoppaa. ${finDescription()}`,
       // Le layout racine met tout le site en noindex tant que
       // NEXT_PUBLIC_SEO_INDEX n'est pas 'true', parce que les fiches
       // contiennent encore des commerçants de test. La landing dévoilée, elle,

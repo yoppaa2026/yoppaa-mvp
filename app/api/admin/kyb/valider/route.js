@@ -11,6 +11,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { envoyerAuCommercant, emailKYBValide } from '@/lib/resend'
 import { creerSubscriptionAutomatique } from '@/lib/stripe-billing'
+import { OFFRE_UNIQUE } from '@/lib/plans'
 import { adminVerifie } from '@/lib/api-auth'
 import { DECLARATION_VERSION } from '@/lib/declaration'
 
@@ -99,8 +100,13 @@ export async function POST(request) {
     //    des 100 jours des CGU d'octobre (`trialEndCommercant`, lib/lancement.js).
     //    Non bloquant : on log et on continue meme si Stripe rate (Alex
     //    peut reessayer manuellement depuis le dashboard).
-    let stripeResult = { ok: false, reason: 'skip (plan gratuit)' }
-    const planPayant = commercant.plan === 'communiquer' || commercant.plan === 'vendre'
+    // ✅ OFFRE UNIQUE (Alex, 17/12) : PLUS AUCUN ABONNEMENT N'EST CRÉÉ. Tout
+    // est inclus pour tous ; le mois au-delà du seuil se facture par la
+    // facture mensuelle (étape 8 du plan), jamais par un abonnement Stripe.
+    // Un abonnement créé ici serait à annuler avant le 20/02, et ses rappels
+    // annonceraient un prélèvement que rien ne justifie.
+    let stripeResult = { ok: false, reason: 'skip (offre unique, aucun abonnement)' }
+    const planPayant = !OFFRE_UNIQUE && (commercant.plan === 'communiquer' || commercant.plan === 'vendre')
     if (planPayant && !commercant.stripe_subscription_id) {
       try {
         const { subscription, deferred } = await creerSubscriptionAutomatique({

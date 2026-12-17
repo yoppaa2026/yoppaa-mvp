@@ -53,18 +53,17 @@ import { useEffect, useRef, useState } from 'react'
 import YoppaaLogo from '@/app/components/YoppaaLogo'
 import { verdictJauge, TEINTES_JAUGE, PX_MM } from '@/lib/jauge-page'
 import { feuilleEnSvg, svgEnPng, feuillesEnPdf, telecharger, DPI_IMPRESSION } from '@/lib/export-feuille'
-// ⚠️ LES TARIFS NE SONT PAS RECOPIÉS ICI. `getPrixPlan` les lit dans
-// `lib/plans.js`, où ils sont paramétrables par variable d'environnement. Un
-// prix écrit en dur sur un papier plastifié ne se corrige plus.
-import { getPrixPlan } from '@/lib/plans'
-import { euros } from '@/lib/montants'
-import { ESSAI_JOURS_MINIMUM, estRegimeLancement, libelleDernierJourGratuit } from '@/lib/lancement'
+// ⚠️ LE SEUIL ET LE PRIX NE SONT PAS RECOPIÉS ICI : ils descendent de
+// `lib/offre.js`. Un chiffre écrit en dur sur un papier plastifié ne se
+// corrige plus.
+import { libelleDernierJourGratuit } from '@/lib/lancement'
+import { SEUIL_GRATUIT_MOIS, prixAuDela, avantDebutCompte } from '@/lib/offre'
 
-// ✅ 17/12 (tableau d'Alex) : le kit papier suit l'offre du moment, comme la
-// landing. Jusqu'au 31 janvier, « tout est offert jusqu'au 28 février » ;
-// dès le 1er février, « 30 jours offerts sur Vendre ». Un papier tiré en
-// janvier dit donc le 28 février : il ne se périme qu'avec l'offre elle-même.
-const REGIME = () => estRegimeLancement()
+// ✅ OFFRE UNIQUE (Alex, 17/12) : le kit papier dit l'offre qui DURE (tout
+// inclus, gratuit jusqu'au seuil, un prix fixe le mois au-delà), et ajoute le
+// cadeau de lancement tant qu'il court. Un papier tiré en février reste vrai
+// en mars : son grand chiffre est le seuil, pas une date.
+const REGIME = () => avantDebutCompte()
 const DERNIER_JOUR = () => libelleDernierJourGratuit({ avecAnnee: false })
 // Le téléphone de l'entreprise (appel et WhatsApp) et l'encodage offert : la
 // même source que la landing.
@@ -571,7 +570,8 @@ export default function KitCommercant() {
                   <div style={{ margin: '4.5mm 0 0', borderLeft: `1.5mm solid ${T.main}`, paddingLeft: '5mm' }}>
                     <p style={{ margin: 0, fontSize: '14pt', lineHeight: 1.25, fontWeight: 800, letterSpacing: '-.02em', color: T.ink }}>{seg.pique}</p>
                     <p style={{ margin: '1.6mm 0 0', fontSize: '9.6pt', lineHeight: 1.4, fontWeight: 600, color: T.deep }}>
-                      Yoppaa ne prend aucune commission sur tes ventes&nbsp;: la formule au mois est notre seul revenu.
+                      Yoppaa ne prend aucune commission sur tes ventes. Tout est inclus, gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes,
+                      rendez-vous ou réservations par mois.
                     </p>
                   </div>
                 </div>
@@ -587,7 +587,7 @@ export default function KitCommercant() {
                   </p>
                   {/* ⚠️ LA RÈGLE, PAS UNE DATE : lue dans `lib/lancement.js`. */}
                   <p style={{ margin: '3mm 0 0', fontSize: '13pt', fontWeight: 800, letterSpacing: '-.015em', lineHeight: 1.2, color: MENTHE }}>
-                    {REGIME() ? <>Tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : <>{ESSAI_JOURS_MINIMUM} jours offerts sur Vendre.</>}
+                    {REGIME() ? <>Tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : <>Tout inclus, gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} par mois.</>}
                   </p>
                   <p style={{ margin: '1.8mm 0 0', fontSize: '9.6pt', lineHeight: 1.4, fontWeight: 600, color: T.light }}>
                     {/* ✅ Alex, 14/10 : la phrase entière plutôt que « Retourne la
@@ -623,7 +623,7 @@ export default function KitCommercant() {
                 <h2 style={S.h2}>Trois étapes. Zéro risque.</h2>
                 <div style={{ margin: '5mm 0 0', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5mm' }}>
                   {[
-                    { titre: 'Tu t’inscris.', texte: <>Ton numéro d&rsquo;entreprise suffit, sans carte ni contrat. {REGIME() ? <>Tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : <>Avec Vendre, tes {ESSAI_JOURS_MINIMUM} jours offerts commencent à la validation.</>}</> },
+                    { titre: 'Tu t’inscris.', texte: <>Ton numéro d&rsquo;entreprise suffit, sans carte ni contrat. Tout est inclus, pour tous.{REGIME() ? <> Et tout est offert jusqu&rsquo;au {DERNIER_JOUR()}.</> : null}</> },
                     // ⚠️ L'ENCODAGE OFFERT SUIT SON DRAPEAU, COMME LA LANDING. Mais
                     // un papier ne s'efface pas : tiré pendant l'offre, il la
                     // promet encore après. D'où « en ce moment ».
@@ -655,41 +655,34 @@ export default function KitCommercant() {
                   </p>
                 </div>
 
-                {/* ══ L'OFFRE, EN GRAND ══ Le « 100 » de la landing. */}
+                {/* ══ L'OFFRE, EN GRAND ══ ✅ Offre unique (17/12) : le seuil, qui
+                    dure, pas une date. Le cadeau de lancement s'ajoute tant qu'il
+                    court. */}
                 <div style={{ margin: '5mm 0 0', background: T.ink, color: '#fff', borderRadius: '4.5mm', padding: '4mm 7mm', display: 'flex', alignItems: 'center', gap: '6mm' }}>
-                  <span style={{ fontSize: '52pt', lineHeight: .9, fontWeight: 800, letterSpacing: '-.05em', color: T.light, flexShrink: 0 }}>{REGIME() ? DERNIER_JOUR().split(' ')[0] : ESSAI_JOURS_MINIMUM}</span>
+                  <span style={{ fontSize: '52pt', lineHeight: .9, fontWeight: 800, letterSpacing: '-.05em', color: T.light, flexShrink: 0 }}>{SEUIL_GRATUIT_MOIS}</span>
                   <div>
                     <p style={{ margin: 0, fontSize: '17pt', lineHeight: 1.12, fontWeight: 800, letterSpacing: '-.02em', wordSpacing: '.05em' }}>
-                      {REGIME()
-                        ? <>{DERNIER_JOUR().split(' ').slice(1).join(' ')}. Jusque-là, tout est offert, pour tout le monde.</>
-                        : <>jours pour tout essayer Vendre, dès la validation de ton dossier.</>}
+                      commandes, rendez-vous ou réservations par mois&nbsp;: gratuits, tout inclus.
                     </p>
                     <p style={{ margin: '2mm 0 0', fontSize: '9.8pt', lineHeight: 1.4, fontWeight: 600, color: T.light }}>
-                      {REGIME()
-                        ? <>Commandes, rendez-vous, réservations, carte de fidélité, quelle que soit ta formule, sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.</>
-                        : <>Sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.</>}
+                      Au-delà, {prixAuDela()} pour le mois. Rien les mois plus calmes. Sans carte de paiement&nbsp;: rien ne se déclenche dans ton dos.
+                      {REGIME() && <strong style={{ color: '#fff' }}> Et jusqu&rsquo;au {DERNIER_JOUR()}, tout est offert, sans limite.</strong>}
                     </p>
                   </div>
                 </div>
 
-                {/* ══ LES TROIS FORMULES ══
-                    ⚠️ LES MONTANTS VIENNENT DE `lib/plans.js`, ILS NE SONT PAS
-                    RECOPIÉS. HTVA, comme partout : on s'adresse à des pros.
-                    🔴 LE GOOD MORNING SE DIT AVEC SA CADENCE (erreur n° 1 du brief
-                    de la landing) : chaque SEMAINE en Exister, chaque MATIN en
-                    Communiquer. */}
-                <p style={{ ...S.eyebrow, marginTop: '5mm' }}>Ensuite, tu choisis</p>
+                {/* ══ TOUT EST INCLUS ══ ✅ Offre unique (17/12) : une seule offre,
+                    trois familles de ce qu'elle contient. Plus aucun prix ni nom
+                    de formule. */}
+                <p style={{ ...S.eyebrow, marginTop: '5mm' }}>Tout est inclus, pour tous</p>
                 <div style={{ margin: '2.6mm 0 0', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '3.5mm' }}>
                   {[
-                    { nom: 'Exister', prix: 'Gratuit', sous: 'à vie', lignes: ['Ta page, dans l’app et sur Google', 'Ta place chaque semaine dans le Good Morning Yoppers', 'Les envies du quartier'] },
-                    { nom: 'Communiquer', prix: euros(getPrixPlan('communiquer').mensuel), sous: 'HTVA par mois', lignes: ['Deals, actus et notifications', 'Ta place chaque matin dans le Good Morning Yoppers', 'Fidélité par GSM, bons cadeaux'] },
-                    { nom: 'Vendre', prix: euros(getPrixPlan('vendre').mensuel), sous: 'HTVA par mois', vedette: true, lignes: ['Commandes, rendez-vous, tables, boutique', 'Paiement en ligne ou au comptoir', 'Aucune commission Yoppaa sur tes ventes'] },
+                    { nom: 'Être trouvé', lignes: ['Ta page, dans l’app et sur Google', 'Ta place dans le Good Morning Yoppers', 'Les envies du quartier'] },
+                    { nom: 'Prendre et encaisser', vedette: true, lignes: ['Commandes, rendez-vous, tables, boutique', 'Paiement en ligne ou au comptoir', 'Aucune commission Yoppaa sur tes ventes'] },
+                    { nom: 'Faire revenir', lignes: ['Fidélité par GSM, automatique', 'Deals, actus et notifications', 'Bons cadeaux'] },
                   ].map(f => (
                     <div key={f.nom} style={{ border: `${f.vedette ? '1.6pt' : '0.9pt'} solid ${f.vedette ? T.main : FILET}`, borderRadius: '3mm', padding: '3.4mm 3.6mm' }}>
                       <p style={{ margin: 0, fontSize: '12pt', fontWeight: 800, letterSpacing: '-.02em', color: T.ink }}>{f.nom}</p>
-                      <p style={{ margin: '1mm 0 0', fontSize: '13pt', fontWeight: 800, color: T.main, lineHeight: 1.1 }}>
-                        {f.prix} <span style={{ fontSize: '7.6pt', fontWeight: 700, color: T.grey }}>{f.sous}</span>
-                      </p>
                       <ul style={{ listStyle: 'none', margin: '2mm 0 0', padding: 0, display: 'grid', gap: '1.3mm' }}>
                         {f.lignes.map(l => <li key={l} style={{ fontSize: '8.9pt', lineHeight: 1.28, fontWeight: 600, color: T.deep }}>· {l}</li>)}
                       </ul>
@@ -697,16 +690,16 @@ export default function KitCommercant() {
                   ))}
                 </div>
 
-                {/* ══ L'ABONNEMENT N'ENFERME PERSONNE ══ (Alex, 14/10 : « quand on
-                    dit abonnement, les gens pensent engagement »). Tenu par le
-                    code : une résiliation repasse le commerce en Exister. */}
+                {/* ══ RIEN NE T'ENFERME ══ (Alex, 14/10 : « quand on dit
+                    abonnement, les gens pensent engagement » ; 17/12 : il n'y a
+                    même plus d'abonnement). */}
                 <div style={{ margin: '5mm 0 0', background: `linear-gradient(135deg, ${T.deep} 0%, ${T.main} 100%)`, color: '#fff', borderRadius: '4.5mm', padding: '4mm 7mm' }}>
                   <p style={{ margin: 0, fontSize: '14pt', lineHeight: 1.16, fontWeight: 800, letterSpacing: '-.02em' }}>
-                    Ici, l&rsquo;abonnement n&rsquo;enferme personne.
+                    Ici, rien ne t&rsquo;enferme.
                   </p>
                   <p style={{ margin: '2mm 0 0', fontSize: '10pt', lineHeight: 1.42, fontWeight: 600, color: 'rgba(255,255,255,.9)' }}>
-                    Tu aimes, tu restes. Ça ne te sert plus, tu arrêtes quand tu veux, sans préavis, et ta page reste
-                    en ligne, gratuitement.
+                    Pas d&rsquo;engagement, pas de préavis, pas de carte à donner. Un mois calme ne te coûte rien, et ta
+                    page reste en ligne, toujours.
                   </p>
                   <p style={{ margin: '2.6mm 0 0', fontSize: '17pt', fontWeight: 800, letterSpacing: '-.02em', wordSpacing: '.14em' }}>
                     Yopper un jour, Yopper toujours.
@@ -775,7 +768,7 @@ export default function KitCommercant() {
             <div style={{ background: T.panel, color: '#fff', padding: '3.2mm 6mm', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '3mm' }}>
               {/* 🔴 14/10 : « Gratuit jusqu'au 8 janvier 2027 » était FAUX depuis
                   les 100 jours permanents. La règle, jamais une date. */}
-              <p style={{ margin: 0, fontSize: '8pt', fontWeight: 800, letterSpacing: '-.01em' }}>{REGIME() ? <>Tout offert jusqu&rsquo;au {DERNIER_JOUR()}</> : <>{ESSAI_JOURS_MINIMUM} jours offerts sur Vendre</>}</p>
+              <p style={{ margin: 0, fontSize: '8pt', fontWeight: 800, letterSpacing: '-.01em' }}>{REGIME() ? <>Tout offert jusqu&rsquo;au {DERNIER_JOUR()}</> : <>Gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} par mois</>}</p>
               <span style={{ fontSize: '7pt', fontWeight: 700, color: T.light }}>yoppaa.app/pro</span>
             </div>
           </div>

@@ -69,7 +69,8 @@ egal('sans catégorie, c’est alimentaire', fonctionReservation({}), 'reservati
 // ═══════════════════════════════════════════════════════════════════════════
 verifier('🔴 un restaurant en Vendre PEUT réserver ses tables', peutReserver(RESTO))
 verifier('🔴 et la matrice le dit aussi directement', peut(RESTO, 'reservation_table'))
-verifier('un alimentaire en Communiquer ne peut pas', !peutReserver(SNACK))
+// ✅ REPOINTÉE LE 17/12 (offre unique) : l'ancien forfait ne décide plus rien.
+verifier('un ancien Communiquer alimentaire le peut aussi', peutReserver(SNACK))
 verifier('un salon en Vendre le peut toujours', peutReserver(SALON))
 // ⚠️ LE DÉTAIL N'A NI L'UN NI L'AUTRE, et c'est voulu : la réservation de
 // produit n'existe pas, et on ne promet pas ce qui n'existe pas.
@@ -85,8 +86,10 @@ verifier('🔴 le droit sans l’interrupteur ne suffit pas',
   !reservationActive({ ...RESTO, rdv_actif: false }))
 // 🔴 L'INTERRUPTEUR SANS LE DROIT laisserait la réservation allumée après un
 // changement de forfait, et le client réserverait dans le vide.
-verifier('🔴 l’interrupteur sans le droit non plus',
-  !reservationActive({ ...RESTO, plan: 'communiquer' }))
+// ✅ REPOINTÉE LE 17/12 (offre unique) : le droit est à tous, l'interrupteur
+// décide seul, quel que soit l'ancien forfait.
+verifier('🔴 l’interrupteur décide seul, quel que soit l’ancien forfait',
+  reservationActive({ ...RESTO, plan: 'communiquer' }) && !reservationActive({ ...RESTO, plan: 'communiquer', rdv_actif: false }))
 verifier('ni chez un détail qui aurait le drapeau', !reservationActive(BOUTIQUE))
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -127,8 +130,8 @@ egal('la réservation d’un restaurant s’atteint quand même',
   // pastille, et un salon n'a jamais celle de la table.
   verifier('un restaurant qui n’a pas allumé ne l’affiche pas',
     !cles({ ...RESTO, rdv_actif: false }).includes('table'))
-  verifier('un alimentaire en Communiquer non plus',
-    !cles(SNACK).includes('table'))
+  verifier('un ancien Communiquer qui a allumé l’affiche aussi (offre unique)',
+    cles(SNACK).includes('table'))
   verifier('🔴 et un salon n’a jamais la pastille « table »',
     !cles({ ...SALON, fidelite_actif: false }).includes('table'))
 }

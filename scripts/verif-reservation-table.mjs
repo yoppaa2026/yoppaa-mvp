@@ -3090,10 +3090,12 @@ egal('la réservation d’un restaurant s’atteint quand même',
     /titre: 'Table réservée ce soir'/.test(LANDING))
   // ✅ REPOINTÉE LE 18/12 : la bande ne pique plus (Alex, « moins rentre
   // dedans ») ; elle dit ce qui est inclus, et la table en fait partie.
-  verifier('la bande des engagements nomme les tables',
-    /\{ secteur: 'Tout inclus', t: '[^']*tables[^']*' \}/.test(LANDING))
+  // ✅ 18/12 soir : « réservations de table » en toutes lettres, « tables »
+  // seul ne disait rien à qui ne connaît pas Yoppaa.
+  verifier('la bande des engagements nomme les réservations de table',
+    /\{ secteur: 'Tout inclus', t: '[^']*réservations de table[^']*' \}/.test(LANDING))
   verifier('Vendre nomme la réservation de table et ce que fait la salle',
-    /'Réservation de table : le client dit combien ils sont, ta salle attribue la table'/.test(LANDING))
+    /'Réservation de table : le client indique le nombre de personnes, ta salle lui attribue une table'/.test(LANDING))
   verifier('et aucune maquette de table n’est redessinée à côté',
     !/function MockTable(Choix|Creneaux)\(/.test(LANDING))
 

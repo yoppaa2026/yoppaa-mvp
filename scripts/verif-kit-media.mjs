@@ -1021,7 +1021,8 @@ const egal = (nom, obtenu, attendu) =>
     verifie('le verso se termine par UN appel à l’action',
       /Prêt&nbsp;\? Inscris-toi\./.test(kit))
     verifie('l’accroche est celle de la landing, sur la feuille et la carte',
-      (kit.match(/Remplis ton commerce,<br\/>pas leurs poches\.|Remplis ton<br\/>commerce, pas<br\/>leurs poches\./g) || []).length === 2 && !/Reprends tes clients/.test(kit))
+      (kit.match(/Yoppaa vit au rythme<br\/>de ton commerce\.|Yoppaa vit<br\/>au rythme de<br\/>ton commerce\./g) || []).length === 2
+        && !/Reprends tes clients|pas leurs poches/.test(kit))
     verifie('🔴 le verso dit que le téléphone s’ajoute dans Yoppaa (pensé pour le commerçant)',
       /Une commande, un rendez-vous ou une table pris au téléphone/.test(kit))
     verifie('trois atouts par métier, pas une liste',

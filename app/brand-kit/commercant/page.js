@@ -30,8 +30,8 @@
 //    bloc, dans l'ordre où on lit :
 //      RECTO, le choc et la promesse : le métier, le titre de la landing, la
 //        pique, une bande qui tranche, trois choses qui changent pour LUI,
-//        puis « Remplis ton commerce, pas leurs poches » et un QR pour
-//        REGARDER (la landing).
+//        puis le dernier mot de la landing (« Yoppaa vit au rythme de ton
+//        commerce » depuis le 18/12) et un QR pour REGARDER (la landing).
 //      VERSO, la décision : comment ça marche en trois étapes, l'offre, les
 //        formules, la liberté, puis UN appel à l'action et un QR pour AGIR
 //        (l'inscription).
@@ -582,10 +582,11 @@ export default function KitCommercant() {
               {/* ══ LE SOCLE : l'accroche de la landing et le QR pour REGARDER ══ */}
               <div ref={rectoPied} style={{ marginTop: 'auto', background: T.panel, color: '#fff', padding: '7.5mm 17mm', display: 'flex', alignItems: 'center', gap: '8mm' }}>
                 <div style={{ flex: 1 }}>
-                  {/* ✅ Le dernier mot de la landing (Alex, 14/10), qui a remplacé
-                      « Reprends tes clients » : « pas certain qu'elle interpelle ». */}
+                  {/* ✅ Le dernier mot de la landing. 🔴 18/12 : « Remplis ton
+                      commerce, pas leurs poches » piquait les autres (Alex :
+                      « moins rentre dedans »). */}
                   <p style={{ margin: 0, fontSize: '23pt', fontWeight: 800, letterSpacing: '-.025em', wordSpacing: '.06em', lineHeight: 1.05 }}>
-                    Remplis ton commerce,<br/>pas leurs poches.
+                    Yoppaa vit au rythme<br/>de ton commerce.
                   </p>
                   {/* ⚠️ LA RÈGLE, PAS UNE DATE : lue dans `lib/lancement.js`. */}
                   <p style={{ margin: '3mm 0 0', fontSize: '13pt', fontWeight: 800, letterSpacing: '-.015em', lineHeight: 1.2, color: MENTHE }}>
@@ -782,7 +783,7 @@ export default function KitCommercant() {
             <Qr src={qrCarte} taille="22mm"/>
             <div>
               <p style={{ margin: 0, fontSize: '10pt', fontWeight: 800, lineHeight: 1.22, letterSpacing: '-.02em' }}>
-                Remplis ton<br/>commerce, pas<br/>leurs poches.
+                Yoppaa vit<br/>au rythme de<br/>ton commerce.
               </p>
               <p style={{ margin: '2.4mm 0 0', fontSize: '7.2pt', lineHeight: 1.5, fontWeight: 600, color: T.grey }}>
                 Yoppaa ne prend aucune<br/>commission sur tes ventes.

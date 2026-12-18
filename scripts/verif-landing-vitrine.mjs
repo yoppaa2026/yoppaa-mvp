@@ -494,8 +494,9 @@ const CADRAGES = sansProse(readFileSync(new URL('./preparer-captures-landing.mjs
     /ecart <= 0/.test(res))
   // ✅ REPOINTÉE LE 17/12 : il n'y a plus de formule gratuite vers laquelle
   // renvoyer ; on rappelle qu'un mois sous le seuil ne coûte rien.
+  // (18/12 soir : « jusqu'au seuil », pas « sous » : le 60e est gratuit.)
   verifier('et rappelle alors qu’un mois sous le seuil ne coûte rien',
-    /un mois sous \{SEUIL_GRATUIT_MOIS\} ne te coûte <strong>rien<\/strong>/.test(res))
+    /tant que tu restes à \{SEUIL_GRATUIT_MOIS\} ou moins dans le mois, tu ne paies <strong>rien<\/strong>/.test(res))
 
   // ⚠️ L'ACCORD SUIT LE MOT PORTEUR (Alex, 13/09). Quand la page écrit « LA
   // FORMULE Exister », le féminin est juste ; quand « Exister » est seul, il se
@@ -590,8 +591,11 @@ const CADRAGES = sansProse(readFileSync(new URL('./preparer-captures-landing.mjs
 // 10. PENSÉ POUR LE COMMERÇANT, ET L'ACCROCHE DE FIN (Alex, 14/10 soir)
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  verifier('l’accroche de fin est « Remplis ton commerce, pas leurs poches. »',
-    /<p className="lp-reprends">Remplis ton commerce, pas leurs poches\.<\/p>/.test(LANDING) && !/Reprends tes clients/.test(LANDING))
+  // ✅ REPOINTÉE LE 18/12 : la dernière pique de la page est partie (Alex,
+  // « moins rentre dedans »).
+  verifier('l’accroche de fin est « Yoppaa vit au rythme de ton commerce. »',
+    /<p className="lp-reprends">Yoppaa vit au rythme de ton commerce\.<\/p>/.test(LANDING)
+      && !/Reprends tes clients|pas leurs poches/.test(LANDING))
   verifier('🔴 la page dit que les commandes, rendez-vous et tables du téléphone s’ajoutent',
     /Une commande, un rendez-vous ou une table pris au téléphone/.test(LANDING))
   // La promesse doit rester VRAIE : les deux fenêtres existent.

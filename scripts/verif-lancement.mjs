@@ -837,10 +837,15 @@ function sansCommentaires(src) {
   //    (« il y a commandes, fidélité, rdvs, résa de table, livraison »), et
   //    ne promet plus de clients (« légèrement discutable pour l'instant »).
   verifier('le titre du hero s\'adresse au commerçant et nomme tout ce qui est inclus',
-    /<h1 className="lp-h1">Commandes, rendez-vous, tables, livraison, fidélité\. Tout est inclus\.<\/h1>/.test(hero),
+    /<h1 className="lp-h1">Commandes, <span className="lp-h1-mot">rendez-vous<\/span>, réservations de table, livraison, fidélité&nbsp;: <span className="lp-h1-inclus">tout est inclus\.<\/span><\/h1>/.test(hero),
     'il disait « Ton quartier dans ta poche », donc il parlait à l\'habitant')
   verifier('🔴 la page ne promet plus d’amener des clients ni ne pique les autres',
-    !/amène des clients|les fait entrer|se paient comme un associé|Personne ne te le reloue|bosser pour quelqu|On a rayé/.test(reveal))
+    !/amène des clients|les fait entrer|se paient comme un associé|Personne ne te le reloue|bosser pour quelqu|On a rayé|pas leurs poches|se servir sur leur dos|Nouvelle cliente/.test(reveal))
+  // ✅ 18/12 soir (Alex : « des phrases pas très claires pour qui ne connaît
+  // pas le concept ») : un seul mot pour le mois sans activité, « creux », et
+  // les nombres en chiffres.
+  verifier('un mois sans activité se dit « creux », partout, et 600 s’écrit en chiffres',
+    !/mois (plus )?calmes?\b|six cents/.test(reveal))
   verifier('🔴 et le kit papier non plus (il reprenait le titre de la landing)',
     !/amène des clients|se paient comme un associé|qu’on t’offre/.test(sansCommentaires(lire('app/brand-kit/commercant/page.js'))))
   verifier('le métier défile toujours au-dessus du titre',
@@ -1148,7 +1153,7 @@ function sansCommentaires(src) {
   verifier("la page ne fait plus surgir de fenêtre par-dessus le texte",
     !/function FenetreTribu|<FenetreTribu[\s/>]/.test(reveal))
   verifier("ses réponses vivent dans la page : rien n'engage",
-    /Ce que ça t&rsquo;engage/.test(reveal) && /Tu pars quand tu veux, sans préavis\./.test(reveal))
+    /À quoi ça t&rsquo;engage&nbsp;\?/.test(reveal) && /Tu pars quand tu veux, sans préavis\./.test(reveal))
   // ✅ REPOINTÉE LE 17/12 : plus de formule Exister ; la réponse à « et si je
   // veux juste rester visible » est la page qui reste, gratuitement, à vie.
   verifier("et la page reste en ligne gratuitement, dit en toutes lettres",

@@ -48,8 +48,8 @@ const MUTATIONS = [
     vers: "    name: 'Vendre'," },
   { nom: "🔴 OFFRE UNIQUE : le hero n’a plus l’offre chiffrée",
     fichier: 'app/components/LandingReveal.js',
-    de: "Au-delà, {prixAuDela()} pour le mois, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou",
-    vers: "Au-delà, un prix fixe pour le mois, que tu en serves beaucoup ou" },
+    de: "Au-delà, c&rsquo;est {prixAuDela()} pour tout le mois, que tu en fasses {SEUIL_GRATUIT_MOIS + 1} ou",
+    vers: "Au-delà, c&rsquo;est un prix fixe pour tout le mois, que tu en fasses beaucoup ou" },
 
   // ─── LE CALCUL ──────────────────────────────────────────────────────────
   // ⚠️ MUTER LA CONSTANTE MESURE DEUX CHOSES A LA FOIS : que les montants en

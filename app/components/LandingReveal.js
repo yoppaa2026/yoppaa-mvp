@@ -116,12 +116,16 @@ const METIERS = [
 // ✅ 18/12, Alex : « soyons un peu moins rentre dedans ». La bande ne pique
 // plus personne, même en creux : elle dit ce que Yoppaa promet. Les chiffres
 // viennent de `lib/offre.js`, jamais recopiés.
+// ✅ 18/12 soir, relecture d'Alex : « des phrases pas très claires pour
+// quelqu'un qui ne connaît pas le concept ». Chaque phrase se lit seule, sans
+// rien savoir de Yoppaa : « réservations de table », pas « tables » ; « mois
+// creux » partout, jamais tantôt « calme », tantôt « creux ».
 const PIQUES = [
-  { secteur: 'Tout inclus', t: 'Commandes, rendez-vous, tables, livraison, fidélité : pour tout le monde.' },
-  { secteur: 'Mois creux', t: 'Un mois calme ne te coûte rien.' },
-  { secteur: 'Tes ventes', t: 'Zéro commission Yoppaa sur ce que tu vends.' },
+  { secteur: 'Tout inclus', t: 'Commandes, rendez-vous, réservations de table, livraison, fidélité : tout est dans l’app.' },
+  { secteur: 'Mois creux', t: 'Un mois creux ne te coûte rien.' },
+  { secteur: 'Tes ventes', t: 'Yoppaa ne prend aucune commission sur ce que tu vends.' },
   { secteur: 'Pour tous', t: 'La même règle pour chaque commerce, petit ou grand.' },
-  { secteur: 'Simple', t: 'Ton téléphone suffit. Garde ta caisse et tes habitudes.' },
+  { secteur: 'Simple', t: 'Ton téléphone suffit. Tu gardes ta caisse et tes habitudes.' },
 ]
 
 // ─── Tout le monde a sa place ───────────────────────────────────────────────
@@ -183,7 +187,9 @@ function TelephoneHero() {
     { icone: I.sac,    titre: 'Nouvelle commande', texte: 'Deux frites, sauce andalouse' },
     { icone: I.agenda, titre: 'Rendez-vous demain', texte: 'Coupe et brushing, en matinée' },
     { icone: I.table,  titre: 'Table réservée ce soir', texte: 'Quatre personnes, en terrasse' },
-    { icone: I.etoile, titre: 'Nouvelle cliente', texte: 'Elle a découvert ton commerce dans l’app' },
+    // ✅ 18/12 : plus de « nouvelle cliente venue de l'app » (Alex : la
+    // promesse de clients est « légèrement discutable » pour l'instant).
+    { icone: I.etoile, titre: 'Carte de fidélité complète', texte: 'Son dixième passage, un café offert' },
   ]
   return (
     <div className="lp-tel">
@@ -261,7 +267,7 @@ const POSTES_CALCUL = [
   // calculateur ne vend que ce qui existe.
   { cle: 'push',   capacite: 'push_cibles_favoris', nom: 'Notifications à tes clients',       prix: 25 },
   { cle: 'rdv',    capacite: 'rdv',                 nom: 'Agenda et rendez-vous en ligne',    prix: 39 },
-  { cle: 'cmd',    capacite: 'commande',            nom: 'Commande ou click and collect',     prix: 29 },
+  { cle: 'cmd',    capacite: 'commande',            nom: 'Commande en ligne, Click & Collect', prix: 29 },
   { cle: 'liv',    capacite: 'livraison',           nom: 'Livraison à domicile',              prix: 29 },
   { cle: 'table',  capacite: 'reservation_table',   nom: 'Réservation de table',              prix: 25 },
   { cle: 'gaspi',  capacite: 'anti_gaspi',          nom: 'Invendus de fin de journée',        prix: 19 },
@@ -316,11 +322,11 @@ function CalculateurCommission() {
   } else {
     paye = v * p / 100 + n * f
     const morceaux = []
-    if (p > 0) morceaux.push(`${p.toLocaleString('fr-BE', { maximumFractionDigits: 2 })} %`)
+    if (p > 0) morceaux.push(`${p.toLocaleString('fr-BE', { maximumFractionDigits: 2 })} % de commission`)
     if (f > 0) morceaux.push(`${euro(f, f % 1 !== 0)} par commande`)
-    titreEux = morceaux.length ? `Avec ${morceaux.join(' et ')}` : 'Avec ce que tu paies'
-    if (p > 0 && v === 0) manque = 'Mets aussi ce que tu vends en ligne par mois.'
-    else if (f > 0 && n === 0) manque = 'Mets aussi ton nombre de commandes par mois.'
+    titreEux = morceaux.length ? `Avec ${morceaux.join(' et ')}` : 'Avec ce que tu paies aujourd’hui'
+    if (p > 0 && v === 0) manque = 'Indique aussi tes ventes en ligne du mois.'
+    else if (f > 0 && n === 0) manque = 'Indique aussi ton nombre de commandes du mois.'
   }
   const vide = mode === 'abo' ? nb === 0 : paye <= 0
 
@@ -345,7 +351,7 @@ function CalculateurCommission() {
   return (
     <div className="lp-calcul">
       <div className="lp-onglets" role="group" aria-label="Ce que tu paies aujourd’hui">
-        {[['pct', 'Je paie une part de chaque commande'],['abo', 'Je paie déjà des abonnements']].map(([m, l]) => (
+        {[['pct', 'Je paie une commission sur mes commandes'],['abo', 'Je paie des abonnements chaque mois']].map(([m, l]) => (
           <button key={m} type="button" className="lp-onglet" onClick={() => setMode(m)} aria-pressed={mode === m}>{l}</button>
         ))}
       </div>
@@ -356,19 +362,22 @@ function CalculateurCommission() {
             {/* ✅ Alex, 14/10 : « Un montant par commande », pas « Et en plus ».
                 Les libellés tiennent sur une ligne, sinon le champ d'à côté
                 se décale. */}
+            {/* ✅ 18/12 : « Frais fixes par commande », le mot que le commerçant
+                lit sur sa facture ; « Un montant par commande » restait flou
+                pour qui ne connaît pas le calcul. */}
             <Champ id="calc-ventes" label="Mes ventes en ligne par mois" unite="€" exemple="6 000" valeur={ventes} onChange={setVentes}/>
-            <Champ id="calc-taux" label="Le pourcentage qu’on me prend" unite="%" exemple="14" valeur={taux} onChange={setTaux}/>
+            <Champ id="calc-taux" label="La commission qu’on me prend" unite="%" exemple="14" valeur={taux} onChange={setTaux}/>
             <Champ id="calc-commandes" label="Mes commandes par mois" unite="cmd" exemple="400" valeur={commandes} onChange={setCommandes}/>
-            <Champ id="calc-fixe" label="Un montant par commande" unite="€" exemple="0,50" valeur={parCommande} onChange={setParCommande}/>
+            <Champ id="calc-fixe" label="Frais fixes par commande" unite="€" exemple="0,50" valeur={parCommande} onChange={setParCommande}/>
           </div>
           <p className="lp-calcul-aide">
-            Remplis ce qui te concerne : un pourcentage, un montant par commande, ou les deux.
+            Remplis ce qui te concerne&nbsp;: une commission en pourcentage, des frais fixes par commande, ou les deux.
             {manque && <strong> {manque}</strong>}
           </p>
         </>
       ) : (
         <div className="lp-postes">
-          <p className="lp-calcul-aide">Coche ce que tu paies aujourd’hui, et mets tes vrais montants mensuels.</p>
+          <p className="lp-calcul-aide">Coche les services que tu paies aujourd’hui, puis corrige les montants mensuels avec les tiens.</p>
           {POSTES_CALCUL.map(q => {
             const on = abos[q.cle].actif
             return (
@@ -402,21 +411,21 @@ function CalculateurCommission() {
               <h3>Avec {NOM_OFFRE}</h3>
               <p className="lp-duel-montant">{prixFormule === 0 ? 'Gratuit' : `${auPlus ? 'au plus ' : ''}${euro(prixFormule, false)}`}</p>
               <p className="lp-duel-unite">{prixFormule === 0
-                ? `sous ${SEUIL_GRATUIT_MOIS} commandes par mois`
-                : `HTVA, et seulement les mois au-delà de ${SEUIL_GRATUIT_MOIS}`}</p>
+                ? `jusqu’à ${SEUIL_GRATUIT_MOIS} commandes par mois`
+                : `HTVA, seulement les mois où tu dépasses ${SEUIL_GRATUIT_MOIS}`}</p>
             </div>
           </div>
 
           <div className="lp-jour">
             <p className="lp-jour-titre">Un jour moyen</p>
             <div className="lp-jour-ligne">
-              <span>{titreEux} : <strong>{euro(jourEux, true)}</strong> par jour</span>
+              <span>{titreEux}&nbsp;: <strong>{euro(jourEux, true)}</strong> par jour</span>
               <div className="lp-barre"><i className="lp-barre-eux" style={{ width: `${Math.max(2, jourEux / echelle * 100)}%` }}/></div>
             </div>
             <div className="lp-jour-ligne">
               <span>
-                {NOM_OFFRE} : <strong>{prixFormule === 0 ? 'rien' : `${auPlus ? 'au plus ' : ''}${euro(jourNous, true)} par jour`}</strong>
-                {prixFormule > 0 && <>, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou six cents</>}
+                {NOM_OFFRE}&nbsp;: <strong>{prixFormule === 0 ? 'rien' : `${auPlus ? 'au plus ' : ''}${euro(jourNous, true)} par jour`}</strong>
+                {prixFormule > 0 && <>, que tu en fasses {SEUIL_GRATUIT_MOIS + 1} ou 600</>}
               </span>
               <div className="lp-barre"><i className="lp-barre-nous" style={{ width: `${Math.max(2, jourNous / echelle * 100)}%` }}/></div>
             </div>
@@ -428,19 +437,19 @@ function CalculateurCommission() {
                 <p className="lp-ticket-tete">Ton ticket aujourd&rsquo;hui</p>
                 <p className="lp-ticket-ligne"><span>Commande moyenne</span><span>{euro(panier, true)}</span></p>
                 {p > 0 && <p className="lp-ticket-ligne lp-ticket-moins"><span>Commission {p.toLocaleString('fr-BE', { maximumFractionDigits: 2 })}&nbsp;%</span><span>−{euro(partPanier, true)}</span></p>}
-                {f > 0 && <p className="lp-ticket-ligne lp-ticket-moins"><span>Par commande</span><span>−{euro(f, true)}</span></p>}
+                {f > 0 && <p className="lp-ticket-ligne lp-ticket-moins"><span>Frais fixes</span><span>−{euro(f, true)}</span></p>}
                 <p className="lp-ticket-total"><span>Il te reste</span><span>{euro(Math.max(0, panier - prisParCommande), true)}</span></p>
               </div>
               <div className="lp-ticket lp-ticket-nous">
-                <p className="lp-ticket-tete">Le ticket Yoppaa</p>
+                <p className="lp-ticket-tete">Ton ticket avec Yoppaa</p>
                 <p className="lp-ticket-ligne"><span>Commande moyenne</span><span>{euro(panier, true)}</span></p>
                 <p className="lp-ticket-ligne"><span>Commission Yoppaa</span><span>{euro(0, true)}</span></p>
                 <p className="lp-ticket-total"><span>Il te reste</span><span>{euro(panier, true)}</span></p>
               </div>
               <p className="lp-ticket-note">
-                Tes chiffres, pas les nôtres. Les frais de paiement en ligne existent des deux côtés et ne sont
-                comptés ni ici, ni là. Chez Yoppaa, rien sous {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou
-                réservations par mois ; au-delà, {prixAuDela()} pour le mois, quel que soit le nombre de commandes.
+                Calculé sur tes chiffres, pas sur les nôtres. Les frais de paiement en ligne existent partout&nbsp;:
+                ils ne sont comptés d&rsquo;aucun côté. Chez Yoppaa, rien à payer jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes,
+                rendez-vous ou réservations par mois, puis {prixAuDela()} le mois où tu dépasses, quel que soit le nombre.
               </p>
             </div>
           )}
@@ -456,7 +465,7 @@ function CalculateurCommission() {
         <p className="lp-calcul-note">
           {mode === 'abo'
             ? <>Yoppaa ne remplace pas tout : si ton logiciel tient aussi <strong>ta caisse, ton stock ou les plannings de ton équipe</strong>, garde-le. Ce calcul ne compte que les postes que Yoppaa couvre vraiment.</>
-            : <>Les frais de ta banque et du paiement en ligne existent des deux côtés : ils ne sont comptés ni ici, ni là. Ce qui change, c&rsquo;est <strong>la commission Yoppaa sur tes ventes : il n&rsquo;y en a pas</strong>.</>}
+            : <>Les frais de ta banque et du paiement en ligne existent partout&nbsp;: ils ne sont comptés d&rsquo;aucun côté. Ce qui change, c&rsquo;est <strong>la commission Yoppaa sur tes ventes&nbsp;: il n&rsquo;y en a pas</strong>.</>}
         </p>
       </div>
     </div>
@@ -473,7 +482,7 @@ function ResultatCalcul({ mode, vide, ecart, nb, gratuit }) {
     return (
       <>
         <p className="lp-verdict-sur">À toi de jouer</p>
-        <p className="lp-verdict-titre">{mode === 'abo' ? 'Coche ce que tu paies aujourd’hui.' : 'Mets ton chiffre. Le nôtre, tu le connais déjà.'}</p>
+        <p className="lp-verdict-titre">{mode === 'abo' ? 'Coche ce que tu paies aujourd’hui.' : 'Entre tes chiffres. Les nôtres, tu les connais déjà.'}</p>
         <p className="lp-verdict-phrase">Chez nous, c&rsquo;est <strong>gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois</strong>. Au-delà, {prixAuDela()} pour le mois.</p>
       </>
     )
@@ -483,13 +492,13 @@ function ResultatCalcul({ mode, vide, ecart, nb, gratuit }) {
   if (ecart <= 0) {
     return (
       <>
-        <p className="lp-verdict-sur">Et on te le dit quand même</p>
+        <p className="lp-verdict-sur">On préfère te le dire</p>
         <p className="lp-verdict-titre">
-          {mode === 'abo' ? 'À ce niveau, tes abonnements te coûtent moins qu’un mois chargé chez nous.' : 'À ce volume, tu paies moins avec la commission.'}
+          {mode === 'abo' ? `À ce niveau, tes abonnements te coûtent moins qu’un mois au-delà de ${SEUIL_GRATUIT_MOIS} chez nous.` : 'À ce volume, la commission te coûte moins cher.'}
         </p>
         <p className="lp-verdict-phrase">
-          Mais un mois sous {SEUIL_GRATUIT_MOIS} ne te coûte <strong>rien</strong> chez nous, et tout est inclus :
-          ta page, ta fidélité, tes commandes, tes rendez-vous. Essaie, tu ne paies que les mois où ça tourne.
+          Mais chez nous, tant que tu restes à {SEUIL_GRATUIT_MOIS} ou moins dans le mois, tu ne paies <strong>rien</strong>, et
+          tout est inclus&nbsp;: ta page, ta fidélité, tes commandes, tes rendez-vous. Essaie&nbsp;: tu ne paies que les mois où ça tourne.
         </p>
       </>
     )
@@ -501,11 +510,13 @@ function ResultatCalcul({ mode, vide, ecart, nb, gratuit }) {
       <p className="lp-verdict-montant">{euro(ecart, false)}</p>
       <p className="lp-verdict-phrase">
         {mode === 'abo' ? (
-          <>Et surtout : <strong>{nb} abonnement{nb > 1 ? 's' : ''}, {nb} facture{nb > 1 ? 's' : ''}</strong>, et rien qui se parle. Chez nous, ta page, tes rendez-vous et ta fidélité se connaissent, et un mois calme ne coûte rien.</>
+          nb > 1
+            ? <>Et surtout&nbsp;: <strong>{nb} abonnements, {nb} factures</strong>, et des outils qui ne communiquent pas entre eux. Chez nous, ta page, tes rendez-vous et ta fidélité fonctionnent ensemble, et un mois creux ne coûte rien.</>
+            : <>Et chez nous, ta page, tes rendez-vous et ta fidélité fonctionnent ensemble, et un mois creux ne coûte rien.</>
         ) : gratuit ? (
-          <>Sous {SEUIL_GRATUIT_MOIS} commandes par mois, Yoppaa ne te coûte <strong>rien</strong>. Et le mois où tu dépasses, c&rsquo;est {prixAuDela()}, pas un pourcentage.</>
+          <>Jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes par mois, Yoppaa ne te coûte <strong>rien</strong>. Et le mois où tu dépasses, c&rsquo;est {prixAuDela()}, pas un pourcentage.</>
         ) : (
-          <>Le mois où tu dépasses {SEUIL_GRATUIT_MOIS}, c&rsquo;est <strong>{prixAuDela()}, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou six cents</strong>. Chaque commande en plus ne te coûte rien de plus chez nous.</>
+          <>Le mois où tu dépasses {SEUIL_GRATUIT_MOIS}, c&rsquo;est <strong>{prixAuDela()}, que tu en fasses {SEUIL_GRATUIT_MOIS + 1} ou 600</strong>. Chaque commande en plus ne te coûte rien de plus chez nous.</>
         )}
       </p>
     </>
@@ -524,7 +535,7 @@ function TexteEssai({ court = false }) {
   if (avantDebutCompte()) {
     return court
       ? <>J&rsquo;inscris mon commerce</>
-      : <>J&rsquo;inscris mon commerce, tout est offert jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}</>
+      : <>J&rsquo;inscris mon commerce, tout est offert jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false }).replace(' ', ' ')}</>
   }
   return court
     ? <>J&rsquo;inscris mon commerce</>
@@ -616,7 +627,7 @@ function IncitantMobilisation({ communeStats, globalStats }) {
     return (
       <div style={boxSt}>
         <p style={ligneSt}>Yoppaa démarre en Wallonie 🟣</p>
-        <p style={{ ...sousSt, marginTop: 6 }}>Laisse ton email : on te prévient dès que Yoppaa arrive chez toi.</p>
+        <p style={{ ...sousSt, marginTop: 6 }}>Laisse ton email&nbsp;: on te prévient dès que Yoppaa arrive chez toi.</p>
       </div>
     )
   }
@@ -632,7 +643,7 @@ function IncitantMobilisation({ communeStats, globalStats }) {
     return (
       <div style={boxSt}>
         <p style={ligneSt}>Yoppaa est ouvert dans toute la Wallonie 🟣</p>
-        {barreLancement || <p style={{ ...sousSt, marginTop: 6 }}>Entre ton code postal : ta commune est déjà ouverte.</p>}
+        {barreLancement || <p style={{ ...sousSt, marginTop: 6 }}>Entre ton code postal&nbsp;: ta commune est déjà ouverte.</p>}
       </div>
     )
   }
@@ -812,23 +823,25 @@ const FORMULE_PRO = {
   badge: 'Tout inclus · pour tous',
   points: [
     'Ta page professionnelle : horaires, photos, itinéraire, contact, visible dans l’app et sur Google',
-    'Click & Collect avec paiement en ligne',
-    'Rendez-vous en ligne, réservables 24h/24',
-    'Réservation de table : le client dit combien ils sont, ta salle attribue la table',
-    'Carte de fidélité : au comptoir avec le GSM du client, et automatique sur chaque commande ou rendez-vous',
-    'Bons cadeaux à offrir : tes clients font découvrir ton commerce à leurs proches',
-    'Abonnements et cartes de séances : ton élève achète, réserve ses cours lui-même, et son solde se décompte tout seul',
+    // ✅ 18/12 soir : chaque ligne dit ce que la fonction FAIT, pour qui ne
+    // connaît ni le mot ni Yoppaa.
+    'Click & Collect : tes clients commandent à l’avance et paient en ligne',
+    'Prise de rendez-vous en ligne, 24 h sur 24',
+    'Réservation de table : le client indique le nombre de personnes, ta salle lui attribue une table',
+    'Carte de fidélité : au comptoir avec le numéro de GSM du client, et automatique sur chaque commande ou rendez-vous',
+    'Bons cadeaux : tes clients les offrent à leurs proches, qui découvrent ton commerce',
+    'Abonnements et cartes de séances : ton client les achète, réserve ses séances lui-même, et son solde se met à jour tout seul',
     // ⚠️ L'EMPREINTE SEULE, ET CE QU'ELLE FAIT VRAIMENT : avec un
     // `SetupIntent`, rien n'est retenu sur le compte du client.
     'Empreinte bancaire sur les grandes tables : la carte est enregistrée, rien n’est débité si le client vient',
     // ⚠️ LE BESOIN, PAS NOTRE MÉCANIQUE (décision d'Alex du 27/08).
     'Livraison à domicile : ta tournée en alimentaire, l\'expédition pour une boutique',
     'Boutique en ligne : tes articles, avec leurs tailles et leurs couleurs',
-    'Deals du jour et actualités, avec des notifications aux habitants de ta commune',
-    'Ta place dans le Good Morning Yoppers, chaque matin',
-    'Avant la fermeture : ce qu\'il te reste ce soir repart à prix réduit, au lieu d\'être jeté',
+    'Deals du jour et actualités, avec une notification aux habitants de ta commune',
+    'Ta place dans le Good Morning Yoppers, le message que les habitants reçoivent chaque matin',
+    'Avant la fermeture : tes invendus du jour partent à prix réduit au lieu d\'être jetés',
     'Les envies du quartier : les habitants te disent ce qu’ils aimeraient trouver chez toi',
-    'Assistant IA qui rédige tes deals, tes actus et ta fiche en quelques secondes',
+    'Un assistant IA qui rédige tes deals, tes actualités et ta page en quelques secondes',
     '0 % de commission Yoppaa sur tes ventes',
   ],
 }
@@ -1076,20 +1089,25 @@ export default function LandingReveal({ referent = null }) {
                 livraison »). Le titre dit le produit ; la ligne d'après dit le
                 modèle. Rien contre personne. */}
             {/* ⚠️ `iMetier` reste lu par la question du dessus (« Tu tiens … ? »). */}
-            <h1 className="lp-h1">Commandes, rendez-vous, tables, livraison, fidélité. Tout est inclus.</h1>
+            {/* ✅ 18/12 soir : « réservations de table » en toutes lettres
+                (« tables » seul ne disait rien à qui découvre Yoppaa). */}
+            <h1 className="lp-h1">Commandes, <span className="lp-h1-mot">rendez-vous</span>, réservations de table, livraison, fidélité&nbsp;: <span className="lp-h1-inclus">tout est inclus.</span></h1>
             {/* ⚠️ « Yoppaa ne prend » ET PAS « aucune commission » tout court :
                 sans sujet, la phrase se lit « aucun frais du tout ». Les
                 chiffres descendent de `lib/offre.js`. */}
             <p className="lp-lead">
-              <strong>Tu ne paies que quand ça marche.</strong> Gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes,
-              rendez-vous ou réservations par mois. Au-delà, {prixAuDela()} pour le mois, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou
-              six cents. Un mois creux ne te coûte rien, et <strong>Yoppaa ne prend aucune commission sur tes ventes</strong>.
+              <strong>Tu ne paies que quand ça marche.</strong> C&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes,
+              rendez-vous ou réservations par mois. Au-delà, c&rsquo;est {prixAuDela()} pour tout le mois, que tu en fasses {SEUIL_GRATUIT_MOIS + 1} ou
+              600. Un mois creux ne te coûte rien, et <strong>Yoppaa ne prend aucune commission sur tes ventes</strong>.
             </p>
-            {/* ✅ Alex, 17/12 puis 18/12 : « différent, neutre, transparent et
-                pour tout le monde » ; « Yoppaa vit avec le commerçant ». */}
+            {/* ✅ Alex, 17/12 : « différent, neutre, transparent et pour tout le
+                monde ». 18/12 soir : « aucune place à acheter pour passer
+                devant » ne disait pas OÙ ; la liste de l'app, triée par
+                distance, le dit. « Yoppaa vit avec le commerçant » ferme la
+                page (`lp-reprends`). */}
             <p className="lp-lead">
-              Yoppaa vit avec ton commerce, à ton rythme. La même règle pour chaque commerce, petit ou grand,
-              et aucune place à acheter pour passer devant.
+              Une seule règle pour tous, petits et grands. Dans l&rsquo;app, les commerces sont classés par
+              distance&nbsp;: personne ne peut payer pour passer devant les autres.
             </p>
             {avantDebutCompte() && (
               <p className="lp-hero-offre">
@@ -1140,11 +1158,11 @@ export default function LandingReveal({ referent = null }) {
               se paie comme un associé » : la section dit notre règle et laisse
               le commerçant comparer avec ses propres chiffres. */}
           <h2 className="lp-h2 lp-h2-clair">Tu paies quand ça marche. Jamais une part de tes ventes.</h2>
-          <p className="lp-sous-titre">Un mois creux&nbsp;? Il ne te coûte rien.</p>
+          <p className="lp-sous-titre">Compare avec ce que tu paies aujourd&rsquo;hui.</p>
           <p className="lp-texte lp-texte-clair">
-            Sous {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois, tu ne paies rien, avec tout
-            inclus. Ton meilleur mois te coûte {prixAuDela()}, quel que soit ton chiffre. Mets tes chiffres
-            ici, pas les nôtres, et compare avec ce que tu paies aujourd&rsquo;hui&nbsp;: c&rsquo;est ta calculette.
+            Jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois, Yoppaa ne te coûte
+            rien, et tout est inclus. Le mois où tu dépasses, c&rsquo;est {prixAuDela()}, quel que soit ton chiffre
+            d&rsquo;affaires. Entre tes propres chiffres ci-dessous&nbsp;: le calcul se fait sur ta réalité, pas sur la nôtre.
           </p>
           <CalculateurCommission/>
           <p className="lp-chute">Ton chiffre d&rsquo;affaires ne nous regarde pas.</p>
@@ -1158,13 +1176,13 @@ export default function LandingReveal({ referent = null }) {
           {/* ✅ 18/12, Alex : plus de promesse de clients (« légèrement
               discutable pour l'instant »). On dit ce que l'app FAIT : être
               trouvé, prendre, faire revenir. */}
-          <h2 className="lp-h2 lp-h2-encre">Être trouvé, prendre les commandes, faire revenir. Tout au même endroit.</h2>
+          <h2 className="lp-h2 lp-h2-encre">Être trouvé, prendre les commandes, faire revenir tes clients. Tout au même endroit.</h2>
           <div className="lp-atouts">
             {[
-              { icone: I.pin, titre: 'On te trouve.', texte: 'Ta page vit dans l’app de ta commune et sur Google, et ta place t’attend dans le Good Morning Yoppers, la gazette du matin. La liste est triée par distance, la même pour tout le monde : personne ne paie pour passer devant.' },
-              { icone: I.sac, titre: 'Ils commandent sans t’appeler.', texte: 'Click & Collect, rendez-vous, réservation de table avec empreinte bancaire, livraison. La commande arrive écrite, avec l’heure. Fini le téléphone coincé contre l’épaule : un appel en plein coup de feu, c’est une frite qui brûle.' },
-              { icone: I.boucle, titre: 'Ils reviennent.', texte: 'Fidélité liée au numéro de GSM, notifications, bons cadeaux. Entre deux visites, tu restes dans leur poche.' },
-              { icone: I.feuille, titre: 'Rien ne se perd.', texte: 'À la fermeture, ce qu’il te reste repart à prix réduit au lieu d’être jeté. Une recette de plus au lieu d’une perte.' },
+              { icone: I.pin, titre: 'Tes clients te trouvent.', texte: 'Ta page apparaît dans l’app, parmi les commerces de ta commune, et sur Google. Tu as aussi ta place dans le Good Morning Yoppers, le message que les habitants reçoivent chaque matin.' },
+              { icone: I.sac, titre: 'Ils commandent sans t’appeler.', texte: 'Click & Collect, rendez-vous, réservation de table avec empreinte bancaire, livraison : tout arrive par écrit, avec l’heure. Moins d’appels en plein coup de feu, et moins de frites qui brûlent.' },
+              { icone: I.boucle, titre: 'Ils reviennent.', texte: 'Une carte de fidélité liée à leur numéro de GSM, des notifications, des bons cadeaux : entre deux visites, ton commerce reste dans leur poche.' },
+              { icone: I.feuille, titre: 'Rien ne se perd.', texte: 'À la fermeture, tes invendus partent à prix réduit au lieu d’être jetés : une petite recette plutôt qu’une perte.' },
             ].map(a => (
               <div key={a.titre} className="lp-atout">
                 <span className="lp-atout-icone"><Icone d={a.icone} size={22}/></span>
@@ -1185,9 +1203,9 @@ export default function LandingReveal({ referent = null }) {
             {/* Le corollaire du zéro prélèvement Yoppaa : un modèle qui ne vit
                 pas des ventes n'a aucune raison d'exclure les tout petits. */}
             <p className="lp-texte">
-              Personne n&rsquo;est trop petit pour Yoppaa&nbsp;: sous {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou
-              réservations par mois, c&rsquo;est gratuit, avec tout inclus, que tu travailles seul ou en équipe,
-              tous les jours ou juste le samedi.
+              Personne n&rsquo;est trop petit pour Yoppaa&nbsp;: jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou
+              réservations par mois, c&rsquo;est gratuit et tout est inclus, que tu travailles seul ou en équipe,
+              tous les jours ou seulement le samedi.
             </p>
           </div>
 
@@ -1208,8 +1226,8 @@ export default function LandingReveal({ referent = null }) {
               <h3 className="lp-h3">Le téléphone sonne encore&nbsp;? Tant mieux.</h3>
               <p className="lp-texte">
                 Une commande, un rendez-vous ou une table pris au téléphone&nbsp;: tu l&rsquo;ajoutes dans Yoppaa en
-                quelques gestes. <strong>Tout est au même endroit, quelle que soit la façon dont ça arrive</strong>&nbsp;:
-                au téléphone, au comptoir ou par l&rsquo;app.
+                quelques gestes. <strong>Tout se retrouve au même endroit</strong>, que ça arrive par téléphone, au
+                comptoir ou par l&rsquo;app.
               </p>
             </div>
           </div>
@@ -1224,7 +1242,7 @@ export default function LandingReveal({ referent = null }) {
           démonstration, et la page le dit (erreur n° 4 du brief). */}
       <section className="lp-section lp-section-captures">
         <div className="lp-wrap">
-          <h2 className="lp-h2 lp-h2-encre">Ce n&rsquo;est pas dessiné.</h2>
+          <h2 className="lp-h2 lp-h2-encre">Ce que tu vois, c&rsquo;est la vraie app.</h2>
           {CAPTURES_CARROUSEL.length > 0 && (
             <p className="lp-texte">
               Ce sont des captures de l&rsquo;application, prises telles quelles. Les commerces affichés
@@ -1255,14 +1273,16 @@ export default function LandingReveal({ referent = null }) {
           <h2 className="lp-h2 lp-h2-clair">Ce que Yoppaa te promet, noir sur blanc.</h2>
           <ul className="lp-engagements">
             {[
-              `Tout est inclus, pour tout le monde. Gratuit jusqu’à ${SEUIL_GRATUIT_MOIS} par mois.`,
-              `Au-delà, ${prixAuDela({ suffixe: '' })} le mois, même pour ton meilleur samedi.`,
-              'Un mois calme ne te coûte rien.',
-              'Zéro commission Yoppaa sur tes ventes.',
-              'La liste est triée par distance, la même pour tous.',
-              'Pas de contrat, pas de carte. Et ta page reste.',
+              // ✅ 18/12 soir : chaque engagement se lit seul, avec son nom
+              // complet (« 60 par mois » ne disait pas 60 quoi).
+              `Tout est inclus, pour tout le monde, et gratuit jusqu’à ${SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois.`,
+              `Au-delà, ${prixAuDela()} pour le mois, quel que soit ton volume.`,
+              'Un mois creux ne te coûte rien.',
+              'Yoppaa ne prend aucune commission sur tes ventes.',
+              'Dans l’app, les commerces sont classés par distance. Personne ne paie pour passer devant.',
+              'Pas de contrat ni de carte de paiement. Si tu arrêtes, ta page reste en ligne.',
               'Tes clients restent les tiens.',
-              'Une vraie personne qui connaît ton dossier.',
+              'Une vraie personne pour te répondre, qui connaît ton dossier.',
             ].map(ici => (
               <li key={ici}>
                 <Icone d={I.check} size={18} sw={3}/><span>{ici}</span>
@@ -1270,12 +1290,12 @@ export default function LandingReveal({ referent = null }) {
             ))}
           </ul>
           <p className="lp-pour-autres">
-            Yoppaa vit avec ton commerce. Quand ça tourne, on grandit ensemble. Quand c&rsquo;est calme, on attend avec toi.
+            On avance avec ton commerce. Quand ça tourne, on grandit ensemble. Quand c&rsquo;est calme, on attend avec toi.
           </p>
           <p className="lp-convaincre">
             {avantDebutCompte()
-              ? <>Et pour t&rsquo;en convaincre&nbsp;: jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, tout est offert, sans limite et sans carte. Ensuite, c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois.</>
-              : <>Et pour t&rsquo;en convaincre&nbsp;: c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois, sans carte. Tu ne paies que les mois où ça tourne.</>}
+              ? <>Et pour t&rsquo;en convaincre&nbsp;: jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, tout est offert, sans limite et sans carte de paiement. Ensuite, c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois.</>
+              : <>Et pour t&rsquo;en convaincre&nbsp;: c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois, sans carte de paiement. Tu ne paies que les mois où ça tourne.</>}
           </p>
         </div>
       </section>
@@ -1303,8 +1323,8 @@ export default function LandingReveal({ referent = null }) {
                     Tu viens parce que c&rsquo;est gratuit et sans contrainte. Tu restes parce que c&rsquo;est utile.
                     Jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, tout est inclus et rien n&rsquo;est
                     compté&nbsp;: commandes, rendez-vous, réservations, carte de fidélité, paiement en ligne.
-                    Ensuite, c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} par mois. Sans carte de paiement&nbsp;:
-                    rien ne se déclenche dans ton dos.
+                    Ensuite, c&rsquo;est gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations
+                    par mois. Et comme tu ne donnes aucune carte de paiement, aucun prélèvement ne peut te surprendre.
                   </p>
                 </>
               ) : (
@@ -1312,8 +1332,8 @@ export default function LandingReveal({ referent = null }) {
                   <h2 className="lp-h2 lp-h2-encre">commandes, rendez-vous ou réservations par mois, gratuits.</h2>
                   <p className="lp-texte">
                     Tu viens parce que c&rsquo;est gratuit et sans contrainte. Tu restes parce que c&rsquo;est utile.
-                    Deux par jour, tout inclus, sans carte de paiement. Au-delà, {prixAuDela()} pour le mois,
-                    et rien les mois plus calmes.
+                    Soit deux par jour, tout inclus, sans carte de paiement. Au-delà, {prixAuDela()} pour le mois,
+                    et rien les mois creux.
                   </p>
                 </>
               )}
@@ -1338,7 +1358,7 @@ export default function LandingReveal({ referent = null }) {
                   <span className="lp-formule-badge">{fo.badge}</span>
                   <p className="lp-formule-nom">{NOM_OFFRE}</p>
                   <p className="lp-formule-prix">Gratuit <span>jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois</span></p>
-                  <p className="lp-formule-accroche">Au-delà, {prixAuDela()} pour le mois. Rien les mois plus calmes.</p>
+                  <p className="lp-formule-accroche">Au-delà, {prixAuDela()} pour le mois. Rien les mois creux.</p>
                   {avantDebutCompte() && (
                     <p className="lp-formule-accroche"><strong>🎁 Jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}, tout est offert, sans limite.</strong></p>
                   )}
@@ -1363,8 +1383,8 @@ export default function LandingReveal({ referent = null }) {
           </div>
           <p className="lp-sous-formules">
             Sans carte de paiement. Sans engagement. Zéro commission Yoppaa sur tes ventes&nbsp;: en ligne, seuls les frais
-            de paiement (Bancontact, carte) s&rsquo;appliquent. Le compte inclut tout&nbsp;: les clients venus de
-            l&rsquo;app et ce que tu encodes toi-même.
+            de paiement (Bancontact, carte) s&rsquo;appliquent. Les {SEUIL_GRATUIT_MOIS} comptent tout&nbsp;: ce qui
+            arrive par l&rsquo;app et ce que tu encodes toi-même.
           </p>
 
           {/* ✅ 14/10, Alex : « ici rien n'est bloquant : tu aimes, tu restes ;
@@ -1375,9 +1395,9 @@ export default function LandingReveal({ referent = null }) {
             <p className="lp-sur lp-sur-clair">Et si ça se calme&nbsp;?</p>
             <h3 className="lp-liberte-titre">Ici, rien ne t&rsquo;enferme.</h3>
             <p>
-              Pas d&rsquo;engagement, pas de préavis, pas de carte à donner. Un mois calme ne te coûte rien, un mois
-              chargé {prixAuDela()}. Et ta page reste en ligne, toujours&nbsp;: tes clients te trouvent. On ne sort
-              personne du quartier.
+              Pas d&rsquo;engagement, pas de préavis, pas de carte à donner. Un mois creux ne te coûte rien, un mois
+              au-delà de {SEUIL_GRATUIT_MOIS}, {prixAuDela()}. Et ta page reste en ligne, toujours&nbsp;: tes clients te
+              trouvent encore. On ne retire personne de l&rsquo;app.
             </p>
             <p className="lp-signature">Yopper un jour, Yopper toujours.</p>
             <Link href="/signup" className="lp-btn lp-btn-main lp-liberte-cta">
@@ -1391,12 +1411,14 @@ export default function LandingReveal({ referent = null }) {
       <section className="lp-section lp-section-blanche">
         <div className="lp-wrap lp-engage-grille">
           <div>
-            <p className="lp-sur lp-sur-encre">Ce que ça t&rsquo;engage</p>
-            <h2 className="lp-h2 lp-h2-encre">Rien.</h2>
+            {/* ✅ 18/12 soir : « Ce que ça t'engage » est fautif (on est
+                engagé À quelque chose) : « À quoi ça t'engage ? À rien. » */}
+            <p className="lp-sur lp-sur-encre">À quoi ça t&rsquo;engage&nbsp;?</p>
+            <h2 className="lp-h2 lp-h2-encre">À rien.</h2>
             <ul className="lp-engage">
               <li><Icone d={I.check} size={16} sw={3}/><span>Tu ne donnes aucune carte de paiement pour t&rsquo;inscrire.</span></li>
               <li><Icone d={I.check} size={16} sw={3}/><span>Tu ne remplaces rien&nbsp;: garde ta caisse, ton logiciel, tes habitudes.</span></li>
-              <li><Icone d={I.check} size={16} sw={3}/><span>Un mois calme ne te coûte rien. Tu pars quand tu veux, sans préavis.</span></li>
+              <li><Icone d={I.check} size={16} sw={3}/><span>Un mois creux ne te coûte rien. Tu pars quand tu veux, sans préavis.</span></li>
               <li><Icone d={I.check} size={16} sw={3}/><span>Si tu n&rsquo;en fais rien, ta page reste en ligne. Gratuitement. À vie.</span></li>
             </ul>
             <div className="lp-humains">
@@ -1412,7 +1434,7 @@ export default function LandingReveal({ referent = null }) {
             <details>
               <summary>Qu&rsquo;est-ce qui compte dans les {SEUIL_GRATUIT_MOIS}&nbsp;?</summary>
               <p>
-                Tout ce que tu prends dans le mois&nbsp;: les commandes, les rendez-vous, les réservations de table
+                Tout ce que tu reçois dans le mois&nbsp;: les commandes, les rendez-vous, les réservations de table
                 et les abonnements ou cartes de séances vendus. Ceux qui arrivent par l&rsquo;app et ceux que tu
                 encodes toi-même. Une annulation faite avant la date ne compte pas. Les séances réservées sur un abonnement non plus&nbsp;:
                 c&rsquo;est l&rsquo;achat de l&rsquo;abonnement qui compte, une fois.
@@ -1421,7 +1443,7 @@ export default function LandingReveal({ referent = null }) {
             <details>
               <summary>Et si je dépasse&nbsp;?</summary>
               <p>
-                Tu paies {prixAuDela()} pour ce mois-là, une fois, que tu en aies fait {SEUIL_GRATUIT_MOIS + 1} ou six cents.
+                Tu paies {prixAuDela()} pour ce mois-là, une fois, que tu en aies fait {SEUIL_GRATUIT_MOIS + 1} ou 600.
                 Le mois suivant repart de zéro&nbsp;: s&rsquo;il est plus calme, il ne te coûte rien. Tu suis ton compte
                 du mois en direct sur ton tableau de bord, et on te prévient avant d&rsquo;atteindre le seuil.
               </p>
@@ -1430,7 +1452,7 @@ export default function LandingReveal({ referent = null }) {
               <details>
                 <summary>Et jusqu&rsquo;au {libelleDernierJourGratuit({ avecAnnee: false })}&nbsp;?</summary>
                 <p>
-                  Tout est offert, sans limite&nbsp;: rien n&rsquo;est compté. Le compte commence en mars, et la
+                  Tout est offert, sans limite&nbsp;: rien n&rsquo;est compté. On commence à compter le 1er mars, et la
                   première facture possible arrive début avril, seulement si tu as dépassé {SEUIL_GRATUIT_MOIS} en mars.
                 </p>
               </details>
@@ -1461,7 +1483,7 @@ export default function LandingReveal({ referent = null }) {
                 Trois étapes, et ton espace s&rsquo;ouvre.
               </p>
               <ol className="lp-etapes">
-          {['Compte', 'L’essentiel', 'Vérification'].map((e, i) => (
+                {['Compte', 'L’essentiel', 'Vérification'].map((e, i) => (
                   <li key={e}><span>{i + 1}</span>{e}</li>
                 ))}
               </ol>
@@ -1497,8 +1519,8 @@ export default function LandingReveal({ referent = null }) {
             <h2 className="lp-h2 lp-h2-clair">Tes commerces préférés, dans ta poche.</h2>
             <p className="lp-texte lp-texte-clair">
               Fini la file du samedi matin et le répondeur du coiffeur. Tu commandes à l&rsquo;avance, tu
-              réserves quand ça t&rsquo;arrange, ta fidélité se remplit toute seule, et chaque matin les
-              bons plans de ta commune arrivent tout seuls. Gratuit, pour toujours.
+              réserves quand ça t&rsquo;arrange, ta carte de fidélité se remplit sans que tu y penses, et
+              chaque matin, les bons plans de ta commune arrivent sur ton téléphone. Gratuit, pour toujours.
             </p>
             <div className="lp-pastilles">
               {[
@@ -1568,7 +1590,7 @@ export default function LandingReveal({ referent = null }) {
                     l'inscrivait pas. Le sien est un vrai lien vers /signup. */}
                 <input type="text"
                   maxLength={160}
-                  placeholder="Un commerce que tu aimerais voir ? (optionnel)"
+                  placeholder="Ton commerce préféré ? (optionnel)"
                   value={form.commercant_nom}
                   onChange={e => setForm(p => ({ ...p, commercant_nom: e.target.value }))}
                   style={inputStyle}/>
@@ -1613,15 +1635,17 @@ export default function LandingReveal({ referent = null }) {
           <p className="lp-sur lp-sur-clair">Un projet belge indépendant <DrapeauBelge/></p>
           <p className="lp-fin-texte">
             Yoppaa n&rsquo;appartient à aucun grand groupe. Construit en Wallonie, sans levée de fonds, avec une
-            conviction : le digital doit servir les commerces de quartier, pas se servir sur leur dos. Pas de
+            conviction&nbsp;: le numérique doit servir les commerces de quartier, pas l&rsquo;inverse. Pas de
             revente de données, pas d&rsquo;annonces sponsorisées devant tes commerçants.
           </p>
           <div className="lp-fin-cta">
             <p className="lp-sur lp-sur-clair">{LIBELLE_COMMERCANT}</p>
-            {/* ✅ Alex, 14/10 : le dernier mot de la page. « Reprends tes
-                clients » ne l'accrochait pas (« pas certain qu'elle interpelle
-                les commerçants ») : la promesse et la pique en une phrase. */}
-            <p className="lp-reprends">Remplis ton commerce, pas leurs poches.</p>
+            {/* ✅ Alex, 14/10 : le dernier mot de la page. 🔴 18/12 soir :
+                « Remplis ton commerce, pas leurs poches » était la dernière
+                pique de la page (Alex : « moins rentre dedans sur la totalité
+                de la landing »). Elle laisse la place à son idée à lui,
+                « Yoppaa vit avec le commerçant », reprise sur le kit papier. */}
+            <p className="lp-reprends">Yoppaa vit au rythme de ton commerce.</p>
             <Link href="/signup" className="lp-btn lp-btn-main">J&rsquo;inscris mon commerce</Link>
           </div>
           {/* ⚠️ La liste vient de `lib/reseaux`, jamais nommée ici. */}
@@ -1710,7 +1734,9 @@ const CSS_LANDING = `
 .lp-kicker { margin: 0 0 14px; font-size: clamp(1.2rem, 3.4vw, 1.7rem); font-weight: 800; color: rgba(255,255,255,0.92); line-height: 1.5; }
 .lp-mot { display: inline-block; padding: 1px 12px 3px; border-radius: 12px; background: #fff; color: ${T.ink}; animation: lp-mot .55s cubic-bezier(.2,.9,.3,1.25) both; }
 @keyframes lp-mot { from { opacity: 0; transform: translateY(55%) rotate(-4deg); } to { opacity: 1; transform: none; } }
-.lp-h1 { margin: 0 0 22px; font-size: clamp(2.2rem, 6.2vw, 4.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; color: #fff; text-wrap: balance; }
+.lp-h1 { margin: 0 0 22px; font-size: clamp(1.9rem, 4.6vw, 3.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.06; color: #fff; text-wrap: balance; }
+.lp-h1-mot { white-space: nowrap; }
+.lp-h1-inclus { display: block; margin-top: 6px; color: ${T.light}; }
 .lp-lead { margin: 0 0 30px; max-width: 34em; font-size: clamp(1.02rem, 2.3vw, 1.18rem); line-height: 1.65; font-weight: 500; color: rgba(255,255,255,0.9); }
 .lp-lead strong { color: #fff; }
 .lp-ctas { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -1829,7 +1855,7 @@ const CSS_LANDING = `
 @media (max-width: 560px) { .lp-telephone { grid-template-columns: minmax(0, 1fr); } }
 .lp-citation { max-width: 22em; margin: 64px auto 0; font-size: clamp(1.5rem, 4.2vw, 2.4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; text-align: center; color: ${T.ink}; text-wrap: balance; }
 
-.lp-section-captures { padding-bottom: clamp(40px, 6vw, 72px); }
+.lp-section-captures { padding-top: clamp(8px, 2vw, 24px); padding-bottom: clamp(40px, 6vw, 72px); }
 .lp-captures { display: flex; gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 32px 20px 24px; }
 .lp-captures::-webkit-scrollbar { display: none; }
 .lp-captures > :first-child { margin-left: auto; }
@@ -1861,7 +1887,7 @@ const CSS_LANDING = `
 .lp-formule-vedette .lp-formule-badge { background: linear-gradient(135deg, ${T.main}, ${T.mid}); color: #fff; }
 .lp-formule-nom { margin: 6px 0 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; color: ${T.ink}; }
 .lp-formule-prix { margin: 0; font-size: 1.9rem; font-weight: 900; letter-spacing: -0.03em; color: ${T.main}; font-variant-numeric: tabular-nums; }
-.lp-formule-prix span { margin-left: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0; color: ${T.muted}; }
+.lp-formule-prix span { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; letter-spacing: 0; line-height: 1.4; color: ${T.muted}; }
 .lp-formule-accroche { margin: 2px 0 6px; font-size: 14px; font-weight: 700; line-height: 1.5; color: ${T.deep}; }
 .lp-formule ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .lp-formule li { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; font-weight: 600; line-height: 1.5; color: ${T.ink}; }

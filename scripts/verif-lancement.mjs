@@ -833,15 +833,19 @@ function sansCommentaires(src) {
   // ⚠️ REPOINTÉE LE 14/10 (après-midi) : Alex, « ou tes rendez-vous ? ». Le
   //    mot suit le métier qui défile (commandes, rendez-vous, réservations),
   //    et le PREMIER, celui que Google lit au rendu serveur, est « commandes ».
-  verifier('le titre du hero s\'adresse au commerçant',
-    /<h1 className="lp-h1">Les autres prennent tes <span key=\{iMetier\} className="lp-objet">\{METIERS\[iMetier\]\.objet\}\.<\/span> Yoppaa t&rsquo;amène des clients\.<\/h1>/.test(hero),
+  // ✅ REPOINTÉE LE 18/12 (Alex) : le titre nomme TOUT ce qui est inclus
+  //    (« il y a commandes, fidélité, rdvs, résa de table, livraison »), et
+  //    ne promet plus de clients (« légèrement discutable pour l'instant »).
+  verifier('le titre du hero s\'adresse au commerçant et nomme tout ce qui est inclus',
+    /<h1 className="lp-h1">Commandes, rendez-vous, tables, livraison, fidélité\. Tout est inclus\.<\/h1>/.test(hero),
     'il disait « Ton quartier dans ta poche », donc il parlait à l\'habitant')
-  {
-    const metiers = [...reveal.matchAll(/\{ metier: '([^']+)', objet: '([^']+)' \}/g)].map(m => m[2])
-    verifier('le premier mot du titre, celui que Google lit, est « commandes »', metiers[0] === 'commandes', metiers[0] || 'aucun')
-    verifier('chaque métier porte son mot, et les rendez-vous ont le leur',
-      metiers.length >= 6 && metiers.includes('rendez-vous') && metiers.includes('réservations'), metiers.join(', '))
-  }
+  verifier('🔴 la page ne promet plus d’amener des clients ni ne pique les autres',
+    !/amène des clients|les fait entrer|se paient comme un associé|Personne ne te le reloue|bosser pour quelqu|On a rayé/.test(reveal))
+  verifier('🔴 et le kit papier non plus (il reprenait le titre de la landing)',
+    !/amène des clients|se paient comme un associé|qu’on t’offre/.test(sansCommentaires(lire('app/brand-kit/commercant/page.js'))))
+  verifier('le métier défile toujours au-dessus du titre',
+    /METIERS\[iMetier\]\.metier/.test(hero)
+      && [...reveal.matchAll(/\{ metier: '([^']+)' \}/g)].length >= 6)
   // ⚠️ CETTE GARDE COMPARAIT DEUX `allerAuForm`, et le bouton du commerçant a
   // cessé d'en être un le 26/08 : il mène désormais au signup. On compare donc
   // le PREMIER lien d'inscription au bouton habitant, ce qui est la même
@@ -877,7 +881,8 @@ function sansCommentaires(src) {
       && /libelleDernierJourGratuit\(/.test(texteEssai)
       && /c&rsquo;est gratuit/.test(texteEssai))
   verifier("le hero dit l'offre chiffrée, lue dans lib/offre.js",
-    /\{SEUIL_GRATUIT_MOIS\} commandes, rendez-vous ou\s+réservations par mois/.test(hero) && /\{prixAuDela\(\)\}/.test(hero))
+    /\{SEUIL_GRATUIT_MOIS\} commandes,\s+rendez-vous ou\s+réservations par mois/.test(hero) && /\{prixAuDela\(\)\}/.test(hero)
+      && /Tu ne paies que quand ça marche\./.test(hero) && /Un mois creux ne te coûte rien/.test(hero))
   verifier("l'offre a sa section, et son compteur est MONTÉ",
     /function CompteurJours\(/.test(reveal) && /<CompteurJours cible=\{avantDebutCompte\(\)/.test(reveal),
     'un composant jamais monté est du code mort qui a l\'air vivant')

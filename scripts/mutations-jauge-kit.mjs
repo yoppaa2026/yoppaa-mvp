@@ -228,8 +228,8 @@ const MUTATIONS = [
 
   { nom: '🔴 le cornet de frites revient et vexe la sandwicherie',
     banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',
-    de: "pique: 'Ce que tu vends, ce n’est pas à nous d’en manger une part.'",
-    vers: "pique: 'Ton cornet de frites, ce n’est pas à nous d’en manger une part.'" },
+    de: "pique: 'Ce que tu vends reste à toi : Yoppaa n’en prend aucune part.'",
+    vers: "pique: 'Ton cornet de frites reste à toi : Yoppaa n’en prend aucune part.'" },
 
   { nom: '🔴 la ligne du haut redevient une liste de métiers',
     banc: 'verif:kit', fichier: 'app/brand-kit/commercant/page.js',

@@ -3088,8 +3088,10 @@ egal('la réservation d’un restaurant s’atteint quand même',
   // bulle du haut de page, la pique de son secteur, et sa ligne dans Vendre.
   verifier('le haut de page montre une table réservée',
     /titre: 'Table réservée ce soir'/.test(LANDING))
-  verifier('la bande des secteurs pique la table',
-    /\{ secteur: 'Table', t: '[^']+' \}/.test(LANDING))
+  // ✅ REPOINTÉE LE 18/12 : la bande ne pique plus (Alex, « moins rentre
+  // dedans ») ; elle dit ce qui est inclus, et la table en fait partie.
+  verifier('la bande des engagements nomme les tables',
+    /\{ secteur: 'Tout inclus', t: '[^']*tables[^']*' \}/.test(LANDING))
   verifier('Vendre nomme la réservation de table et ce que fait la salle',
     /'Réservation de table : le client dit combien ils sont, ta salle attribue la table'/.test(LANDING))
   verifier('et aucune maquette de table n’est redessinée à côté',

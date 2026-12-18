@@ -12,8 +12,12 @@
 //     mais chaque secteur prend sa pique (alimentaire, rendez-vous, détail,
 //     table). La loi belge sur la publicité comparative exige des taux exacts
 //     et à jour, et le commerçant qu'on recrute est souvent leur client ;
-//   • le titre dit ce qui nous différencie : les autres prennent des
-//     commandes, Yoppaa amène des clients, et pour tout le monde ;
+//   • 🔴 18/12, ALEX ADOUCIT LE TON : « on insiste bcp sur yoppaa t'apporte
+//     des clients mais pour l'instant c'est légèrement discutable. Soyons un
+//     peu moins rentre dedans sur la totalité de la landing. » Plus aucune
+//     pique, même en creux, plus de promesse de clients : la page dit ce que
+//     Yoppaa FAIT (tout inclus, gratuit sous le seuil, tu paies quand ça
+//     marche, un mois creux ne coûte rien) et qu'il vit avec le commerçant ;
 //   • ✅ 17/12 (tableau d'Alex) : « gratuit jusqu'au 28 février » jusqu'au
 //     31 janvier, alignée sur les publications Facebook, puis « 30 jours
 //     offerts » dès le 1er février, toute seule (`estRegimeLancement`). Jamais
@@ -88,39 +92,36 @@ const T = {
 // lui-même, avant toute promesse. L'article fait partie du mot, sinon « un »
 // ou « une » tomberait faux une fois sur deux.
 //
-// ✅ 14/10, Alex : « Les autres prennent tes commandes OU TES RENDEZ-VOUS ? »
-// En titre fixe, la phrase s'allonge et perd son contraste. Le mot suit donc
-// le métier : la friterie lit « commandes », le salon « rendez-vous », le
-// restaurant « réservations ». Le premier est celui que Google lit.
+// ✅ 18/12, Alex : le titre ne nomme plus un seul objet qui suit le métier
+// (« Les autres prennent tes commandes ») mais TOUT ce qui est inclus :
+// « il y a commandes, fidélité, rdvs, résa de table, livraison ». Le métier
+// défile toujours au-dessus, le titre vaut pour tous.
 const METIERS = [
-  { metier: 'une friterie', objet: 'commandes' },
-  { metier: 'un salon de coiffure', objet: 'rendez-vous' },
-  { metier: 'un restaurant', objet: 'réservations' },
-  { metier: 'une boutique', objet: 'commandes' },
-  { metier: 'un institut de beauté', objet: 'rendez-vous' },
-  { metier: 'une boulangerie', objet: 'commandes' },
-  { metier: 'un garage', objet: 'rendez-vous' },
-  { metier: 'un food truck', objet: 'commandes' },
-  { metier: 'une boucherie', objet: 'commandes' },
+  { metier: 'une friterie' },
+  { metier: 'un salon de coiffure' },
+  { metier: 'un restaurant' },
+  { metier: 'une boutique' },
+  { metier: 'un institut de beauté' },
+  { metier: 'une boulangerie' },
+  { metier: 'un garage' },
+  { metier: 'un food truck' },
+  { metier: 'une boucherie' },
   // ✅ Alex : on « tient » un barbershop, pas un barbier.
-  { metier: 'un barbershop', objet: 'rendez-vous' },
-  { metier: 'une sandwicherie', objet: 'commandes' },
-  { metier: 'un magasin de fleurs', objet: 'commandes' },
+  { metier: 'un barbershop' },
+  { metier: 'une sandwicherie' },
+  { metier: 'un magasin de fleurs' },
 ]
 
-// ─── Les piques, une par secteur ────────────────────────────────────────────
-// ⚠️ ON VISE LE MODÈLE, JAMAIS UN NOM. Chaque commerçant reconnaît sa facture,
-// personne n'est désigné. Et AUCUN CHIFFRE : un seul nombre vit sur cette page
-// hors calculateur et prix, et c'est cent.
-// ✅ 17/12 (offre unique, Alex) : « on gagne parce qu'on est différent, neutre,
-// transparent et pour tout le monde ». Chaque pique dit d'abord ce que FAIT
-// Yoppaa ; le modèle des autres n'apparaît qu'en creux.
+// ─── La bande défilante : nos engagements ───────────────────────────────────
+// ✅ 18/12, Alex : « soyons un peu moins rentre dedans ». La bande ne pique
+// plus personne, même en creux : elle dit ce que Yoppaa promet. Les chiffres
+// viennent de `lib/offre.js`, jamais recopiés.
 const PIQUES = [
-  { secteur: 'Alimentaire', t: 'Ta pizza est à toi. Yoppaa n’en mange pas une part.' },
-  { secteur: 'Rendez-vous', t: 'Ton agenda déborde ? Tant mieux. Chez Yoppaa, chaque rendez-vous en plus ne coûte rien de plus.' },
-  { secteur: 'Détail', t: 'Ta vitrine, ton stock, ton prix. Aucune commission Yoppaa sous chaque pull.' },
-  { secteur: 'Table', t: 'Chez Yoppaa, un couvert réservé ne se paie pas au couvert.' },
-  { secteur: 'Tout le monde', t: 'La même règle pour chaque commerce. Personne ne paie pour passer devant.' },
+  { secteur: 'Tout inclus', t: 'Commandes, rendez-vous, tables, livraison, fidélité : pour tout le monde.' },
+  { secteur: 'Mois creux', t: 'Un mois calme ne te coûte rien.' },
+  { secteur: 'Tes ventes', t: 'Zéro commission Yoppaa sur ce que tu vends.' },
+  { secteur: 'Pour tous', t: 'La même règle pour chaque commerce, petit ou grand.' },
+  { secteur: 'Simple', t: 'Ton téléphone suffit. Garde ta caisse et tes habitudes.' },
 ]
 
 // ─── Tout le monde a sa place ───────────────────────────────────────────────
@@ -317,7 +318,7 @@ function CalculateurCommission() {
     const morceaux = []
     if (p > 0) morceaux.push(`${p.toLocaleString('fr-BE', { maximumFractionDigits: 2 })} %`)
     if (f > 0) morceaux.push(`${euro(f, f % 1 !== 0)} par commande`)
-    titreEux = morceaux.length ? `Avec ${morceaux.join(' et ')}` : 'Avec ce qu’on te prend'
+    titreEux = morceaux.length ? `Avec ${morceaux.join(' et ')}` : 'Avec ce que tu paies'
     if (p > 0 && v === 0) manque = 'Mets aussi ce que tu vends en ligne par mois.'
     else if (f > 0 && n === 0) manque = 'Mets aussi ton nombre de commandes par mois.'
   }
@@ -344,7 +345,7 @@ function CalculateurCommission() {
   return (
     <div className="lp-calcul">
       <div className="lp-onglets" role="group" aria-label="Ce que tu paies aujourd’hui">
-        {[['pct', 'On me prend une part de chaque commande'], ['abo', 'Je paie déjà des abonnements']].map(([m, l]) => (
+        {[['pct', 'Je paie une part de chaque commande'],['abo', 'Je paie déjà des abonnements']].map(([m, l]) => (
           <button key={m} type="button" className="lp-onglet" onClick={() => setMode(m)} aria-pressed={mode === m}>{l}</button>
         ))}
       </div>
@@ -424,7 +425,7 @@ function CalculateurCommission() {
           {panier > 0 && prisParCommande > 0 && (
             <div className="lp-tickets">
               <div className="lp-ticket lp-ticket-eux">
-                <p className="lp-ticket-tete">Le ticket qu&rsquo;on ne t&rsquo;imprime jamais</p>
+                <p className="lp-ticket-tete">Ton ticket aujourd&rsquo;hui</p>
                 <p className="lp-ticket-ligne"><span>Commande moyenne</span><span>{euro(panier, true)}</span></p>
                 {p > 0 && <p className="lp-ticket-ligne lp-ticket-moins"><span>Commission {p.toLocaleString('fr-BE', { maximumFractionDigits: 2 })}&nbsp;%</span><span>−{euro(partPanier, true)}</span></p>}
                 {f > 0 && <p className="lp-ticket-ligne lp-ticket-moins"><span>Par commande</span><span>−{euro(f, true)}</span></p>}
@@ -553,22 +554,6 @@ function CompteurJours({ cible }) {
     return () => { obs.disconnect(); cancelAnimationFrame(cadre) }
   }, [cible])
   return <span ref={ref} className="lp-cent">{valeur}</span>
-}
-
-// ─── Une section qui se marque « vue » ──────────────────────────────────────
-// Sert aux barres du bloc « pas pour toi » : le texte est lisible AVANT, la
-// rature arrive par-dessus quand on y arrive.
-function useVu() {
-  const ref = useRef(null)
-  const [vu, setVu] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setVu(true); obs.disconnect() } }, { threshold: 0.35 })
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [])
-  return [ref, vu]
 }
 
 // ─── Les badges des stores ──────────────────────────────────────────────────
@@ -865,7 +850,6 @@ export default function LandingReveal({ referent = null }) {
   const [iMetier, setIMetier] = useState(0)
   const turnstileRef = useRef(null)
   const attributionRef = useRef({ ref_commercant: null, utm_source: null, utm_medium: null, utm_campaign: null })
-  const [refBarres, barresVues] = useVu()
   // La barre du pouce : visible quand le haut de page est passé, retirée
   // devant les deux formulaires.
   const [vus, setVus] = useState({ commercants: true, rappel: false, preinscription: false })
@@ -1086,30 +1070,26 @@ export default function LandingReveal({ referent = null }) {
             <p className="lp-kicker" aria-live="off">
               Tu tiens <span key={iMetier} className="lp-mot">{METIERS[iMetier].metier}</span>&nbsp;?
             </p>
-            {/* ✅ Le titre validé par Alex le 14/10 : « en gros ils prennent
-                des commandes ». Blanc uni, comme tout titre sur fond sombre :
-                le mot qui change bouge, il ne change pas de couleur. */}
-            <h1 className="lp-h1">Les autres prennent tes <span key={iMetier} className="lp-objet">{METIERS[iMetier].objet}.</span> Yoppaa t&rsquo;amène des clients.</h1>
+            {/* ✅ 18/12, Alex : « Yoppaa t'amène des clients » est « légèrement
+                discutable » pour l'instant, et le titre doit nommer tout ce qui
+                est inclus (« commandes, fidélité, rdvs, résa de table,
+                livraison »). Le titre dit le produit ; la ligne d'après dit le
+                modèle. Rien contre personne. */}
+            {/* ⚠️ `iMetier` reste lu par la question du dessus (« Tu tiens … ? »). */}
+            <h1 className="lp-h1">Commandes, rendez-vous, tables, livraison, fidélité. Tout est inclus.</h1>
             {/* ⚠️ « Yoppaa ne prend » ET PAS « aucune commission » tout court :
-                sans sujet, la phrase se lit « aucun frais du tout ». */}
-            {/* ✅ OFFRE UNIQUE (Alex, 17/12) : « un message hyper clair, qui vise
-                les autres acteurs sans les nommer ». L'offre se lit en une ligne,
-                chiffrée, juste sous le titre : tout inclus, gratuit sous le
-                seuil, un prix fixe au-delà, zéro commission Yoppaa. Les chiffres
-                descendent de `lib/offre.js`. On vise un MODÈLE (la commission,
-                l'abonnement des mois creux), jamais un nom. */}
+                sans sujet, la phrase se lit « aucun frais du tout ». Les
+                chiffres descendent de `lib/offre.js`. */}
             <p className="lp-lead">
-              <strong>Tout est inclus. Gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou
-              réservations par mois.</strong> Au-delà, {prixAuDela()} pour le mois, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou
-              six cents. Et <strong>Yoppaa ne prend aucune commission sur tes ventes</strong>.
+              <strong>Tu ne paies que quand ça marche.</strong> Gratuit jusqu&rsquo;à {SEUIL_GRATUIT_MOIS} commandes,
+              rendez-vous ou réservations par mois. Au-delà, {prixAuDela()} pour le mois, que tu en serves {SEUIL_GRATUIT_MOIS + 1} ou
+              six cents. Un mois creux ne te coûte rien, et <strong>Yoppaa ne prend aucune commission sur tes ventes</strong>.
             </p>
-            {/* ✅ Alex, 17/12 : « toujours mettre en avant Yoppaa, on ne gagne pas
-                en cassant les autres, on gagne parce qu'on est différent, neutre,
-                transparent et pour tout le monde ». Cette phrase dit NOS
-                engagements ; les autres modèles ne sont visés qu'en creux. */}
+            {/* ✅ Alex, 17/12 puis 18/12 : « différent, neutre, transparent et
+                pour tout le monde » ; « Yoppaa vit avec le commerçant ». */}
             <p className="lp-lead">
-              Neutre, transparent, pour tout le monde&nbsp;: la même règle pour chaque commerce, aucune place
-              à acheter, aucune part sur tes ventes. Un mois calme ne te coûte rien.
+              Yoppaa vit avec ton commerce, à ton rythme. La même règle pour chaque commerce, petit ou grand,
+              et aucune place à acheter pour passer devant.
             </p>
             {avantDebutCompte() && (
               <p className="lp-hero-offre">
@@ -1140,10 +1120,12 @@ export default function LandingReveal({ referent = null }) {
       </section>
 
       {/* ═══ 2. LA BANDE QUI PIQUE ═══ */}
-      {/* Une animation, pas une piste qu'on fait défiler au doigt : rien n'y est
+      {/* ⚠️ Le repère garde son nom (les bancs découpent le hero dessus), mais
+          depuis le 18/12 la bande ne pique plus : elle dit nos engagements.
+          Une animation, pas une piste qu'on fait défiler au doigt : rien n'y est
           caché, la même liste repasse. La seconde copie est muette pour les
           lecteurs d'écran. */}
-      <div className="lp-bande" aria-label="Ce que Yoppaa ne te prend pas">
+      <div className="lp-bande" aria-label="Ce que Yoppaa te promet">
         <div className="lp-bande-piste">
           {piqueListe(false)}
           {piqueListe(true)}
@@ -1153,18 +1135,16 @@ export default function LandingReveal({ referent = null }) {
       {/* ═══ 3. LE CALCUL ═══ */}
       <section className="lp-calc" id="calcul">
         <div className="lp-wrap">
-          <p className="lp-sur lp-sur-clair">Le calcul que personne ne te propose</p>
-          {/* ✅ Alex, 14/10 : « provoc et percutant, faut arrêter de prendre
-              les commerçants pour des imbéciles ». Ils appellent leurs
-              commerçants des partenaires : chacun le sait, personne n'est
-              nommé. */}
-          <h2 className="lp-h2 lp-h2-clair">Ils t&rsquo;appellent «&nbsp;partenaire&nbsp;». Ils se paient comme un associé.</h2>
-          <p className="lp-sous-titre">Une commission, c&rsquo;est un associé qui n&rsquo;ouvre jamais le magasin.</p>
+          <p className="lp-sur lp-sur-clair">Fais le calcul</p>
+          {/* ✅ 18/12, Alex : « moins rentre dedans ». Plus de « partenaire qui
+              se paie comme un associé » : la section dit notre règle et laisse
+              le commerçant comparer avec ses propres chiffres. */}
+          <h2 className="lp-h2 lp-h2-clair">Tu paies quand ça marche. Jamais une part de tes ventes.</h2>
+          <p className="lp-sous-titre">Un mois creux&nbsp;? Il ne te coûte rien.</p>
           <p className="lp-texte lp-texte-clair">
-            «&nbsp;Pas d&rsquo;abonnement&nbsp;!&nbsp;» Tu l&rsquo;as déjà lu. Alors qui paie&nbsp;? Toi, à chaque commande,
-            et plus tu vends, plus tu paies. Chez nous, c&rsquo;est l&rsquo;inverse&nbsp;: sous {SEUIL_GRATUIT_MOIS} par mois, tu ne
-            paies rien, et ton meilleur mois te coûte {prixAuDela()}, pas un pourcentage.
-            Mets tes chiffres ici, pas les nôtres&nbsp;: c&rsquo;est ta calculette.
+            Sous {SEUIL_GRATUIT_MOIS} commandes, rendez-vous ou réservations par mois, tu ne paies rien, avec tout
+            inclus. Ton meilleur mois te coûte {prixAuDela()}, quel que soit ton chiffre. Mets tes chiffres
+            ici, pas les nôtres, et compare avec ce que tu paies aujourd&rsquo;hui&nbsp;: c&rsquo;est ta calculette.
           </p>
           <CalculateurCommission/>
           <p className="lp-chute">Ton chiffre d&rsquo;affaires ne nous regarde pas.</p>
@@ -1174,14 +1154,17 @@ export default function LandingReveal({ referent = null }) {
       {/* ═══ 4. CE QUE ÇA CHANGE ═══ */}
       <section className="lp-section">
         <div className="lp-wrap">
-          <p className="lp-sur lp-sur-encre">Ce que Yoppaa change</p>
-          <h2 className="lp-h2 lp-h2-encre">Une caisse enregistre les clients déjà entrés. Yoppaa les fait entrer.</h2>
+          <p className="lp-sur lp-sur-encre">Ce que Yoppaa fait pour toi</p>
+          {/* ✅ 18/12, Alex : plus de promesse de clients (« légèrement
+              discutable pour l'instant »). On dit ce que l'app FAIT : être
+              trouvé, prendre, faire revenir. */}
+          <h2 className="lp-h2 lp-h2-encre">Être trouvé, prendre les commandes, faire revenir. Tout au même endroit.</h2>
           <div className="lp-atouts">
             {[
-              { icone: I.pin, titre: 'Ils te trouvent.', texte: 'Sur leur app, tu es un resto parmi mille. Sur Yoppaa, tu es celui d’à côté. Ton prochain client habite à deux pas, et il ne te connaît pas encore. Ta page vit dans l’app de ta commune et sur Google, et ta place t’attend dans le Good Morning Yoppers, la gazette du matin. Et personne ne paie pour passer devant toi : la liste est triée par distance, pour tout le monde.' },
+              { icone: I.pin, titre: 'On te trouve.', texte: 'Ta page vit dans l’app de ta commune et sur Google, et ta place t’attend dans le Good Morning Yoppers, la gazette du matin. La liste est triée par distance, la même pour tout le monde : personne ne paie pour passer devant.' },
               { icone: I.sac, titre: 'Ils commandent sans t’appeler.', texte: 'Click & Collect, rendez-vous, réservation de table avec empreinte bancaire, livraison. La commande arrive écrite, avec l’heure. Fini le téléphone coincé contre l’épaule : un appel en plein coup de feu, c’est une frite qui brûle.' },
               { icone: I.boucle, titre: 'Ils reviennent.', texte: 'Fidélité liée au numéro de GSM, notifications, bons cadeaux. Entre deux visites, tu restes dans leur poche.' },
-              { icone: I.feuille, titre: 'Rien ne se perd.', texte: 'À la fermeture, ce qu’il te reste repart à prix réduit au lieu d’être jeté. Une recette de plus, et souvent un client qui pousse ta porte pour la première fois.' },
+              { icone: I.feuille, titre: 'Rien ne se perd.', texte: 'À la fermeture, ce qu’il te reste repart à prix réduit au lieu d’être jeté. Une recette de plus au lieu d’une perte.' },
             ].map(a => (
               <div key={a.titre} className="lp-atout">
                 <span className="lp-atout-icone"><Icone d={a.icone} size={22}/></span>
@@ -1213,25 +1196,25 @@ export default function LandingReveal({ referent = null }) {
               autres ne peuvent pas faire vu qu'ils n'y gagnent rien ». Vérifié :
               « Encoder une commande » (`ModalNouvelleCommande`) et « Nouveau
               rendez-vous » (`ModalNouveauRdv`, qui pose aussi les tables).
-              ⚠️ ON N'AFFIRME RIEN SUR UN CONCURRENT PRÉCIS : on énonce la
-              logique du modèle (ce qui ne passe pas chez eux ne leur rapporte
-              rien), que chaque commerçant vérifie lui-même. Une pizzeria a quitté
-              son système pour ça (project_commande_encodee_main). */}
+              🔴 18/12 : la phrase « chez nous, ça ne change rien » est RETIRÉE.
+              Avec l'offre unique, ce que le commerçant encode lui-même COMPTE
+              dans le seuil du mois (FAQ « Qu'est-ce qui compte »). Et plus de
+              pique sur ceux qui se paient à la commission (Alex, « moins rentre
+              dedans »). */}
           <div className="lp-telephone">
             <span className="lp-telephone-icone"><Icone d={I.tel} size={26}/></span>
             <div>
-              <p className="lp-sur lp-sur-encre">Pensé pour le commerçant, pas pour la plateforme</p>
+              <p className="lp-sur lp-sur-encre">Pensé pour ton quotidien</p>
               <h3 className="lp-h3">Le téléphone sonne encore&nbsp;? Tant mieux.</h3>
               <p className="lp-texte">
                 Une commande, un rendez-vous ou une table pris au téléphone&nbsp;: tu l&rsquo;ajoutes dans Yoppaa en
-                quelques gestes, et tout est au même endroit, avec le reste. Ceux qui se paient à la commission
-                n&rsquo;y gagnent rien, alors ils s&rsquo;en moquent&nbsp;: ce qui ne passe pas chez eux ne leur rapporte rien.
-                <strong> Chez nous, ça ne change rien, alors on te laisse faire.</strong>
+                quelques gestes. <strong>Tout est au même endroit, quelle que soit la façon dont ça arrive</strong>&nbsp;:
+                au téléphone, au comptoir ou par l&rsquo;app.
               </p>
             </div>
           </div>
 
-          <p className="lp-citation">Le client qui commande chez toi reste ton client. Personne ne te le reloue.</p>
+          <p className="lp-citation">Tes clients restent les tiens.</p>
         </div>
       </section>
 
@@ -1262,41 +1245,32 @@ export default function LandingReveal({ referent = null }) {
       </section>
 
       {/* ═══ 6. LE BLOC QUI PIQUE ═══ */}
-      <section className={`lp-noir${barresVues ? ' lp-vu' : ''}`} ref={refBarres}>
+      <section className="lp-noir">
         <div className="lp-wrap">
-          {/* 🔴 14/10, ALEX SUR LA PREMIÈRE VERSION : « tu as barré, c'est
-              normal ? Quel message doit passer ? » Des phrases « Si tu aimes… »
-              rayées sans rien à côté ne disaient pas QUI on raye ni POURQUOI.
-              La rature a maintenant un sens : on raye l'ANCIENNE FAÇON DE
-              FAIRE, et notre réponse s'écrit à côté. On raye un modèle, jamais
-              un nom.
-              ⚠️ PAS DE « payer pour être vu » : avec Communiquer, les actus
-              remontent dans la liste. On ne pique pas les autres sur ce qu'on
-              fait nous-mêmes. */}
-          <p className="lp-sur lp-sur-clair">Le commerce en ligne, version quartier</p>
-          <h2 className="lp-h2 lp-h2-clair">On a rayé ce qui te coûte.</h2>
-          <ul className="lp-ratures">
+          {/* ✅ 18/12, AU TABLEAU D'ALEX : « Nos engagements, sans rature ». Le
+              bloc rayait les pratiques des autres et écrivait notre réponse à
+              côté ; il ne garde que la réponse. Rien contre personne, et la
+              chute dit « Yoppaa vit avec le commerçant » (Alex, 18/12). */}
+          <p className="lp-sur lp-sur-clair">Nos engagements</p>
+          <h2 className="lp-h2 lp-h2-clair">Ce que Yoppaa te promet, noir sur blanc.</h2>
+          <ul className="lp-engagements">
             {[
-              // ✅ 17/12 (offre unique) : les ratures disent maintenant l'offre.
-              // « Payer pour être vu » peut enfin y figurer : plus personne ne
-              // paie pour remonter, la liste est triée par distance pour tous.
-              ['Une part de chaque vente.', `Rien sous ${SEUIL_GRATUIT_MOIS} par mois. Au-delà, ${prixAuDela({ suffixe: '' })} le mois, même pour ton meilleur samedi.`],
-              ['Un abonnement qui tombe aussi les mois creux.', 'Un mois calme ne te coûte rien.'],
-              ['Des options payantes à chaque étage.', 'Tout est inclus, pour tout le monde.'],
-              ['Payer pour passer devant les autres.', 'La liste est triée par distance. Pour tous.'],
-              ['Un contrat dont on ne sort pas.', 'Pas de contrat, pas de carte. Et ta page reste.'],
-              ['Des clients qui appartiennent à la plateforme.', 'Tes clients restent les tiens.'],
-              ['Un service client qui ne connaît pas ton commerce.', 'Une vraie personne qui connaît ton dossier.'],
-              ['Un logiciel de plus à apprendre.', 'Ton téléphone suffit.'],
-            ].map(([avant, ici]) => (
-              <li key={avant}>
-                <s>{avant}</s>
-                <span><Icone d={I.check} size={18} sw={3}/>{ici}</span>
+              `Tout est inclus, pour tout le monde. Gratuit jusqu’à ${SEUIL_GRATUIT_MOIS} par mois.`,
+              `Au-delà, ${prixAuDela({ suffixe: '' })} le mois, même pour ton meilleur samedi.`,
+              'Un mois calme ne te coûte rien.',
+              'Zéro commission Yoppaa sur tes ventes.',
+              'La liste est triée par distance, la même pour tous.',
+              'Pas de contrat, pas de carte. Et ta page reste.',
+              'Tes clients restent les tiens.',
+              'Une vraie personne qui connaît ton dossier.',
+            ].map(ici => (
+              <li key={ici}>
+                <Icone d={I.check} size={18} sw={3}/><span>{ici}</span>
               </li>
             ))}
           </ul>
           <p className="lp-pour-autres">
-            Tu n&rsquo;as pas ouvert ton commerce pour bosser pour quelqu&rsquo;un d&rsquo;autre.
+            Yoppaa vit avec ton commerce. Quand ça tourne, on grandit ensemble. Quand c&rsquo;est calme, on attend avec toi.
           </p>
           <p className="lp-convaincre">
             {avantDebutCompte()
@@ -1463,7 +1437,7 @@ export default function LandingReveal({ referent = null }) {
             )}
             <details>
               <summary>Je suis déjà sur une plateforme de commande.</summary>
-              <p>Garde-la si tu veux&nbsp;: Yoppaa ne demande aucune exclusivité. Ouvre ta page à côté, et regarde d&rsquo;où viennent tes nouveaux clients.</p>
+              <p>Garde-la si tu veux&nbsp;: Yoppaa ne demande aucune exclusivité. Les deux vivent très bien côte à côte.</p>
             </details>
             <details>
               <summary>Je n&rsquo;ai pas le temps.</summary>
@@ -1736,8 +1710,6 @@ const CSS_LANDING = `
 .lp-kicker { margin: 0 0 14px; font-size: clamp(1.2rem, 3.4vw, 1.7rem); font-weight: 800; color: rgba(255,255,255,0.92); line-height: 1.5; }
 .lp-mot { display: inline-block; padding: 1px 12px 3px; border-radius: 12px; background: #fff; color: ${T.ink}; animation: lp-mot .55s cubic-bezier(.2,.9,.3,1.25) both; }
 @keyframes lp-mot { from { opacity: 0; transform: translateY(55%) rotate(-4deg); } to { opacity: 1; transform: none; } }
-.lp-objet { display: inline-block; animation: lp-objet .5s cubic-bezier(.2,.9,.3,1.2) both; }
-@keyframes lp-objet { from { opacity: 0; transform: translateY(30%); } to { opacity: 1; transform: none; } }
 .lp-h1 { margin: 0 0 22px; font-size: clamp(2.2rem, 6.2vw, 4.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.04; color: #fff; text-wrap: balance; }
 .lp-lead { margin: 0 0 30px; max-width: 34em; font-size: clamp(1.02rem, 2.3vw, 1.18rem); line-height: 1.65; font-weight: 500; color: rgba(255,255,255,0.9); }
 .lp-lead strong { color: #fff; }
@@ -1867,17 +1839,9 @@ const CSS_LANDING = `
 .lp-captures figcaption { margin-top: 12px; font-size: 14px; font-weight: 800; line-height: 1.35; color: ${T.ink}; }
 
 .lp-noir { padding: clamp(64px, 9vw, 104px) 0; background: ${T.ink}; color: #fff; }
-.lp-ratures { display: grid; gap: 0; margin: 34px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,0.12); }
-.lp-ratures li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.12); }
-.lp-ratures s { justify-self: start; font-size: clamp(1rem, 2.6vw, 1.25rem); font-weight: 700; line-height: 1.35; color: rgba(255,255,255,0.5);
-  text-decoration-line: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(248,113,113,0.35); transition: text-decoration-color .45s ease; }
-.lp-ratures span { display: flex; align-items: flex-start; gap: 10px; font-family: var(--font-jakarta), "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif; font-size: clamp(1.25rem, 3.4vw, 1.75rem); font-weight: 800; letter-spacing: -0.02em; word-spacing: .06em; line-height: 1.25; color: #fff; }
-.lp-ratures span svg { flex-shrink: 0; margin-top: .25em; color: #6EE7B7; }
-.lp-vu .lp-ratures s { text-decoration-color: #F87171; }
-.lp-vu .lp-ratures li:nth-child(2) s { transition-delay: .2s; }
-.lp-vu .lp-ratures li:nth-child(3) s { transition-delay: .4s; }
-.lp-vu .lp-ratures li:nth-child(4) s { transition-delay: .6s; }
-.lp-vu .lp-ratures li:nth-child(5) s { transition-delay: .8s; }
+.lp-engagements { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 40px; margin: 34px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,0.12); }
+.lp-engagements li { display: flex; align-items: flex-start; gap: 10px; padding: 18px 0; border-bottom: 1px solid rgba(255,255,255,0.12); font-family: var(--font-jakarta), "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif; font-size: clamp(1.15rem, 3vw, 1.5rem); font-weight: 800; letter-spacing: -0.02em; word-spacing: .06em; line-height: 1.25; color: #fff; }
+.lp-engagements li svg { flex-shrink: 0; margin-top: .2em; color: #6EE7B7; }
 .lp-pour-autres { max-width: 20em; margin: 44px 0 0; font-size: clamp(1.7rem, 5vw, 2.9rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; color: #fff; text-wrap: balance; }
 
 .lp-offre { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: center; }
@@ -2017,7 +1981,7 @@ const CSS_LANDING = `
   .lp-atout p { grid-column: 1 / -1; margin-top: 10px; }
   .lp-metiers span { padding: 6px 11px; font-size: 12.5px; }
   .lp-pour-autres { font-size: 1.6rem; }
-  .lp-ratures li { padding: 14px 0; }
+  .lp-engagements li { padding: 14px 0; }
 }
 @media (max-width: 760px) {
   .lp-pouce { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(22,6,54,0.96); border-top: 1px solid rgba(196,160,244,0.3); box-shadow: 0 -10px 24px rgba(10,2,30,0.35); transform: translateY(110%); transition: transform .3s ease; }
@@ -2036,7 +2000,7 @@ const CSS_LANDING = `
   .lp-offre { grid-template-columns: auto minmax(0, 1fr); gap: 40px; }
   .lp-engage-grille { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 72px; }
   .lp-habitants-grille { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 64px; }
-  .lp-ratures li { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: 32px; }
+  .lp-engagements { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lp-rappel-grille { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {

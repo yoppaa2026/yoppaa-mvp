@@ -118,7 +118,9 @@ const I = {
 
 // ─── LES QUATRE RECTOS (Alex, 14/10) ─────────────────────────────────────────
 //
-// ⚠️ ON PIQUE LE MODÈLE, JAMAIS UN NOM (décision d'Alex, comme la landing).
+// 🔴 18/12, ALEX : « moins rentre dedans », et plus de « Yoppaa t'amène des
+// clients » (« légèrement discutable pour l'instant »). Le titre dit ce qui
+// est inclus, la « pique » ne pique plus personne : elle dit notre règle.
 // ⚠️ AUCUN CHIFFRE INVENTÉ : ce papier reste des mois sur un comptoir. Les
 // seuls nombres viennent de `lib/plans.js` et de `lib/lancement.js`.
 // ⚠️ CHAQUE PROMESSE EXISTE DANS L'APP : le rappel une heure avant
@@ -142,8 +144,8 @@ const SEGMENTS = [
     onglet: 'Alimentaire à emporter',
     facons: 'Au comptoir, à emporter, en livraison',
     accroche: { verbe: 'Tu tiens', pastille: 'un commerce de bouche' },
-    titre: ['Les autres prennent tes commandes.', 'Yoppaa t’amène des clients.'],
-    pique: 'Ce que tu vends, ce n’est pas à nous d’en manger une part.',
+    titre: ['Tes commandes, ta livraison, ta fidélité.', 'Tout est inclus.'],
+    pique: 'Ce que tu vends reste à toi : Yoppaa n’en prend aucune part.',
     atouts: [
       { icone: I.pin, titre: 'Ils te trouvent.', texte: 'À l’heure de manger, ils ouvrent l’app de leur commune : qui est ouvert, ce qu’il reste. Toi, à deux pas.' },
       { icone: I.sac, titre: 'Ils commandent sans t’appeler.', texte: 'Options, quantités, heure de retrait : tout arrive écrit. Un appel en plein coup de feu, c’est une commande qui attend.' },
@@ -155,8 +157,8 @@ const SEGMENTS = [
     onglet: 'Restaurant',
     facons: 'En salle, en terrasse, à emporter',
     accroche: { verbe: 'Tu tiens', pastille: 'un restaurant' },
-    titre: ['Les autres prennent tes réservations.', 'Yoppaa t’amène des clients.'],
-    pique: 'Chez nous, un couvert réservé ne se paie pas au couvert.',
+    titre: ['Tes réservations, tes plats à emporter, ta fidélité.', 'Tout est inclus.'],
+    pique: 'Une table de plus ne te coûte rien de plus.',
     atouts: [
       { icone: I.pin, titre: 'Ils te trouvent.', texte: 'Le vendredi soir, ils cherchent une table à deux pas. Dans l’app de leur commune, elle est chez toi.' },
       { icone: I.table, titre: 'Ils réservent sans t’appeler.', texte: 'Combien, à quelle heure : c’est ta salle qui attribue la table. Sur les grandes tables, une empreinte bancaire, rien n’est débité si le client vient.' },
@@ -168,8 +170,8 @@ const SEGMENTS = [
     onglet: 'Services sur rendez-vous',
     facons: 'En salon, en cabinet, à domicile',
     accroche: { verbe: 'Tu travailles', pastille: 'sur rendez-vous' },
-    titre: ['Les autres prennent tes rendez-vous.', 'Yoppaa t’amène des clients.'],
-    pique: 'Ton agenda est plein ? Tant mieux. Ça ne nous rapporte pas un centime de plus.',
+    titre: ['Tes rendez-vous, tes abonnements, ta fidélité.', 'Tout est inclus.'],
+    pique: 'Ton agenda est plein ? Tant mieux : ton prix ne bouge pas.',
     atouts: [
       { icone: I.pin, titre: 'Ils te trouvent.', texte: 'Le dimanche soir, ils cherchent un créneau près de chez eux. Tu es fermé, ton agenda ne l’est pas.' },
       { icone: I.agenda, titre: 'Ils réservent sans t’appeler.', texte: 'Prestation, personne, heure : plus de répondeur. Le rappel part tout seul une heure avant.' },
@@ -181,12 +183,12 @@ const SEGMENTS = [
     onglet: 'Détail et boutiques',
     facons: 'En vitrine, en rayon, à retirer sur place',
     accroche: { verbe: 'Tu tiens', pastille: 'une boutique' },
-    titre: ['Les autres prennent une part de chaque vente.', 'Yoppaa t’amène des clients.'],
-    pique: 'Ta vitrine, ton stock, ton prix. Pas de commission Yoppaa planquée dans ton ticket de caisse.',
+    titre: ['Ta vitrine, tes commandes, ta fidélité.', 'Tout est inclus.'],
+    pique: 'Ta vitrine, ton stock, ton prix. Aucune commission Yoppaa sur tes ventes.',
     atouts: [
       { icone: I.pin, titre: 'Ils te trouvent.', texte: 'Ils veulent acheter près de chez eux, sans attendre un colis. Ta vitrine est dans leur poche.' },
       { icone: I.vitrine, titre: 'Ils achètent sans t’appeler.', texte: 'Ils voient ce qui est en stock, choisissent et passent prendre. Ils entrent, et ils voient le reste.' },
-      { icone: I.boucle, titre: 'Ils reviennent.', texte: 'Tes nouveautés en notification, la fidélité, les bons cadeaux : le client qu’on t’offre devient le tien.' },
+      { icone: I.boucle, titre: 'Ils reviennent.', texte: 'Tes nouveautés en notification, la fidélité, les bons cadeaux : le client qui te découvre devient un habitué.' },
     ],
   },
 ]
@@ -534,7 +536,7 @@ export default function KitCommercant() {
                     {seg.titre[0]} {seg.titre[1]}
                   </h1>
                   <p style={{ margin: '4mm 0 0', fontSize: '13pt', lineHeight: 1.3, fontWeight: 800, letterSpacing: '-.01em', color: T.light }}>
-                    Ils t&rsquo;appellent «&nbsp;partenaire&nbsp;». Ils se paient comme un associé.
+                    Tu paies quand ça marche. Un mois creux ne te coûte rien.
                   </p>
                 </div>
 
@@ -758,7 +760,7 @@ export default function KitCommercant() {
               {/* 🔴 14/10 : plus de « place de marché ». La carte porte le titre
                   de la landing, valable pour tous les métiers. */}
               <p style={{ margin: '3mm 0 0', fontSize: '9.4pt', fontWeight: 800, letterSpacing: '-.015em', color: T.ink, lineHeight: 1.22 }}>
-                Les autres prennent tes commandes.<br/><span style={{ color: T.main }}>Yoppaa t&rsquo;amène des clients.</span>
+                Tout est inclus, pour tous.<br/><span style={{ color: T.main }}>Tu paies quand ça marche.</span>
               </p>
               <p style={{ margin: '2.4mm 0 0', fontSize: '7.2pt', lineHeight: 1.5, fontWeight: 600, color: T.grey }}>
                 <strong style={{ color: T.ink, fontSize: '8.4pt' }}>{CONTACT.nom}</strong><br/>
